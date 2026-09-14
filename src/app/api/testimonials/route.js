@@ -40,6 +40,7 @@ export async function POST(request) {
       name,
       role = "Pelanggan Rumah Indah Carpet",
       category = "Karpet Masjid",
+      productName = "",
       city = "Indonesia",
       text,
       review,
@@ -108,12 +109,48 @@ export async function POST(request) {
       }
     }
 
+    // Update rating & total ulasan produk di database
+    try {
+      const searchName = (productName || "").trim();
+      const targetProduct = searchName
+        ? await prisma.product.findFirst({
+            where: {
+              OR: [
+                { name: searchName },
+                { name: { contains: searchName, mode: "insensitive" } },
+              ],
+            },
+          })
+        : await prisma.product.findFirst({
+            where: { category: { contains: category, mode: "insensitive" } },
+          });
+
+      if (targetProduct) {
+        const currentReviews = targetProduct.reviews || 0;
+        const currentRating = targetProduct.rating || 5.0;
+        const newReviewsCount = currentReviews + 1;
+        const newAvgRating = parseFloat(
+          (((currentRating * currentReviews) + Number(rating)) / newReviewsCount).toFixed(1)
+        );
+
+        await prisma.product.update({
+          where: { id: targetProduct.id },
+          data: {
+            rating: newAvgRating,
+            reviews: newReviewsCount,
+          },
+        });
+      }
+    } catch (updateProdErr) {
+      console.warn("Update product rating on testimonial error:", updateProdErr);
+    }
+
     try {
       await prisma.adminLog.create({
         data: {
           action: "CREATE_TESTIMONIAL",
           module: "Testimonial",
-          description: `Menambahkan ulasan/testimoni dari: ${testimonial.name} (${testimonial.category})`,
+          description: `Menambahkan ulasan/testimoni dari: ${testimonial.name} (${testimonial.category} - ${rating} Bintang)`,
           ipAddress: "127.0.0.1",
         },
       });

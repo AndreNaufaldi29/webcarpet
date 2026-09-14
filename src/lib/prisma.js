@@ -1,14 +1,46 @@
 import { PrismaClient } from "../generated/prisma/client.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 
 const globalForPrisma = globalThis;
 
-function createPrismaClient() {
+function getPgPool() {
+  if (globalForPrisma.__pgPool) {
+    return globalForPrisma.__pgPool;
+  }
+
   const connectionString =
     process.env.DATABASE_URL ||
+    process.env.DATABASE_POSTGRES_URL ||
     "postgresql://postgres:123@localhost:5432/abcarpet?schema=public";
 
-  const adapter = new PrismaPg({ connectionString });
+  const pool = new Pool({
+    connectionString,
+    max: 10,
+    idleTimeoutMillis: 20000,
+    connectionTimeoutMillis: 10000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    ssl: {
+      rejectUnauthorized: false,
+    },
+  });
+
+  pool.on("error", (err) => {
+    // Mencegah crash jika idle socket diputus oleh serverless proxy / cloud DB
+    console.warn("Prisma PG Pool idle connection warning:", err?.message || err);
+  });
+
+  if (process.env.NODE_ENV !== "production") {
+    globalForPrisma.__pgPool = pool;
+  }
+
+  return pool;
+}
+
+function createPrismaClient() {
+  const pool = getPgPool();
+  const adapter = new PrismaPg(pool);
 
   return new PrismaClient({
     adapter,
@@ -16,8 +48,11 @@ function createPrismaClient() {
   });
 }
 
-export const prisma = globalForPrisma.prisma || createPrismaClient();
+export const prisma = globalForPrisma.__prismaClient || createPrismaClient();
 
-globalForPrisma.prisma = prisma;
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.__prismaClient = prisma;
+}
 
 export default prisma;
+

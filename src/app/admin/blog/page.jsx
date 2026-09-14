@@ -552,23 +552,10 @@ export default function AdminBlogPage() {
             <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
               <button
                 type="button"
-                className="admin-btn-secondary"
+                className="admin-btn-sync"
                 onClick={() => fetchArticlesFromDB(true)}
                 disabled={isSyncing}
                 title="Sinkronkan artikel dengan database PostgreSQL melalui Prisma"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "9px 15px",
-                  background: "rgba(59, 130, 246, 0.12)",
-                  border: "1px solid rgba(59, 130, 246, 0.3)",
-                  color: "#60a5fa",
-                  borderRadius: "8px",
-                  fontWeight: 600,
-                  fontSize: "13px",
-                  cursor: isSyncing ? "not-allowed" : "pointer",
-                }}
               >
                 <FiRefreshCw className={isSyncing ? "spin-icon" : ""} />
                 <span>{isSyncing ? "Menyinkronkan..." : "Sinkron Prisma"}</span>
@@ -656,17 +643,7 @@ export default function AdminBlogPage() {
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "5px", marginBottom: "14px" }}>
                     {Array.isArray(art.tags) &&
                       art.tags.slice(0, 3).map((tag, idx) => (
-                        <span
-                          key={idx}
-                          style={{
-                            fontSize: "11px",
-                            padding: "2px 8px",
-                            borderRadius: "6px",
-                            background: "rgba(226, 232, 240, 0.6)",
-                            color: "#475569",
-                            fontWeight: 600,
-                          }}
-                        >
+                        <span key={idx} className="admin-blog-tag">
                           #{tag}
                         </span>
                       ))}
@@ -721,8 +698,8 @@ export default function AdminBlogPage() {
           {filteredArticles.length === 0 && (
             <div className="admin-panel" style={{ textAlign: "center", padding: "50px 20px" }}>
               <FiBookOpen size={40} color="#94a3b8" style={{ marginBottom: "12px" }} />
-              <h3 style={{ margin: "0 0 6px" }}>Tidak ada artikel ditemukan</h3>
-              <p style={{ margin: 0, color: "#64748b", fontSize: "14px" }}>
+              <h3 style={{ margin: "0 0 6px", color: "#FCF7F0" }}>Tidak ada artikel ditemukan</h3>
+              <p style={{ margin: 0, color: "#A3B899", fontSize: "14px" }}>
                 Coba sesuaikan filter kategori, status, atau kata kunci pencarian Anda.
               </p>
             </div>
@@ -730,30 +707,31 @@ export default function AdminBlogPage() {
         </div>
       </main>
 
-      {/* =================================================
-          MODAL TAMBAH ARTIKEL DENGAN METADATA SEO
-      ================================================= */}
+      {/* =========================================================================
+          MODAL 1: TULIS ARTIKEL EDUKASI BARU (LENGKAP METADATA SEO)
+      ========================================================================= */}
       {showAddModal && (
         <div className="admin-modal-backdrop" onClick={() => setShowAddModal(false)}>
           <div className="admin-modal-box admin-blog-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <div>
-                <h3 style={{ margin: 0 }}>Tulis Artikel Edukasi Baru</h3>
-                <span style={{ fontSize: "12px", color: "#94a3b8" }}>
+                <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700 }}>Tulis Artikel Edukasi Baru</h3>
+                <span className="admin-modal-subtitle">
                   Lengkap dengan optimasi Metadata SEO Google
                 </span>
               </div>
               <button
                 type="button"
-                className="admin-modal-close"
+                className="modal-close-btn"
                 onClick={() => setShowAddModal(false)}
               >
-                <FiX size={16} />
+                <FiX size={18} />
               </button>
             </div>
-            <form onSubmit={handleSaveNew}>
-              <div className="admin-modal-body">
-                {/* 1. INFORMASI DASAR ARTIKEL */}
+
+            <form onSubmit={handleSaveNew} className="admin-modal-body">
+              <div className="admin-blog-form-grid">
+                {/* 1. BASIC INFORMATION */}
                 <div className="admin-form-group">
                   <label>Judul Artikel <span className="required">*</span></label>
                   <input
@@ -776,24 +754,26 @@ export default function AdminBlogPage() {
                       value={formData.slug}
                       onChange={(e) => setFormData({ ...formData, slug: slugify(e.target.value) })}
                     />
-                    <small style={{ color: "#64748b", fontSize: "11px", marginTop: "4px", display: "block" }}>
+                    <small className="admin-form-hint">
                       URL: /blog/{formData.slug || "judul-artikel"}
                     </small>
                   </div>
 
                   <div className="admin-form-group">
                     <label>Kategori Artikel</label>
-                    <select
-                      className="admin-select"
+                    <input
+                      type="text"
+                      list="blog-categories-add"
+                      className="admin-input"
+                      placeholder="Ketik atau pilih kategori (contoh: Tips & Panduan)"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    >
+                    />
+                    <datalist id="blog-categories-add">
                       {BLOG_CATEGORIES.filter((c) => c !== "Semua").map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
+                        <option key={cat} value={cat} />
                       ))}
-                    </select>
+                    </datalist>
                   </div>
                 </div>
 
@@ -857,7 +837,7 @@ export default function AdminBlogPage() {
                   </div>
 
                   {formData.image && (
-                    <div style={{ width: "100%", height: "180px", borderRadius: "10px", overflow: "hidden", border: "1px solid #e2e8f0" }}>
+                    <div style={{ width: "100%", height: "180px", borderRadius: "10px", overflow: "hidden", border: "1px solid rgba(42, 97, 81, 0.3)" }}>
                       <img
                         src={formData.image}
                         alt="Preview Sampul"
@@ -869,26 +849,26 @@ export default function AdminBlogPage() {
 
                 {/* EXCERPT */}
                 <div className="admin-form-group">
-                  <label>Ringkasan Singkat / Excerpt (untuk Google snippet & kartu)</label>
+                  <label>Ringkasan Singkat / Excerpt</label>
                   <textarea
                     className="admin-textarea"
                     rows={2}
-                    placeholder="Ringkasan 1-2 kalimat seputar isi pembahasan artikel..."
+                    placeholder="Tulis ringkasan informatif 1-2 kalimat untuk pratinjau kartu blog..."
                     value={formData.excerpt}
                     onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
                   />
                 </div>
 
-                {/* CONTENT WITH MARKDOWN TOOLBAR */}
+                {/* CONTENT */}
                 <div className="admin-form-group">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "8px" }}>
-                    <label style={{ margin: 0 }}>Isi Konten Lengkap Artikel</label>
+                    <label style={{ margin: 0 }}>Isi Konten Lengkap Artikel <span className="required">*</span></label>
                     <div className="admin-markdown-tools">
                       <button
                         type="button"
                         className="action-btn-pill"
                         style={{ fontSize: "11px", padding: "3px 8px" }}
-                        onClick={() => insertMarkdownSnippet("## Sub-Judul Utama")}
+                        onClick={() => insertMarkdownSnippet("## Sub-Judul Baru")}
                       >
                         + H2
                       </button>
@@ -896,7 +876,7 @@ export default function AdminBlogPage() {
                         type="button"
                         className="action-btn-pill"
                         style={{ fontSize: "11px", padding: "3px 8px" }}
-                        onClick={() => insertMarkdownSnippet("### Poin Pembahasan")}
+                        onClick={() => insertMarkdownSnippet("### Poin Baru")}
                       >
                         + H3
                       </button>
@@ -904,33 +884,25 @@ export default function AdminBlogPage() {
                         type="button"
                         className="action-btn-pill"
                         style={{ fontSize: "11px", padding: "3px 8px" }}
-                        onClick={() => insertMarkdownSnippet("- **Poin Penting**: Penjelasan detail di sini.\n- **Poin Kedua**: Penjelasan tambahan.")}
+                        onClick={() => insertMarkdownSnippet("- **Poin**: Penjelasan poin penting.")}
                       >
-                        + List Centang
+                        + List
                       </button>
                       <button
                         type="button"
                         className="action-btn-pill"
                         style={{ fontSize: "11px", padding: "3px 8px" }}
-                        onClick={() => insertMarkdownSnippet("> **Tips Spesialis**: Rekomendasi ahli untuk hasil terbaik.")}
+                        onClick={() => insertMarkdownSnippet("> **Catatan**: Rekomendasi khusus.")}
                       >
-                        + Callout Box
-                      </button>
-                      <button
-                        type="button"
-                        className="action-btn-pill"
-                        style={{ fontSize: "11px", padding: "3px 8px" }}
-                        onClick={() => insertMarkdownSnippet("---")}
-                      >
-                        + Garis Pemisah
+                        + Callout
                       </button>
                     </div>
                   </div>
                   <textarea
                     className="admin-textarea"
                     rows={8}
-                    placeholder="Tulis artikel lengkap di sini. Gunakan ## untuk Sub-judul, - untuk list centang, dan > untuk box tips..."
                     required
+                    placeholder="Tulis artikel lengkap di sini. Mendukung Markdown (# Judul, **Tebal**, - Daftar)..."
                     value={formData.content}
                     onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                   />
@@ -938,11 +910,11 @@ export default function AdminBlogPage() {
 
                 {/* TAGS */}
                 <div className="admin-form-group">
-                  <label>Tag Topik (pisahkan dengan koma)</label>
+                  <label>Tag Topik (Pisahkan dengan Koma)</label>
                   <input
                     type="text"
                     className="admin-input"
-                    placeholder="Contoh: karpet masjid, shaf, perawatan, obras"
+                    placeholder="karpet masjid, interior, perawatan, tips"
                     value={formData.tags}
                     onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
                   />
@@ -954,14 +926,14 @@ export default function AdminBlogPage() {
                 <div className="admin-seo-card">
                   <div className="admin-seo-card-header">
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <div style={{ width: "28px", height: "28px", borderRadius: "8px", background: "#0A3B25", color: "#D8C2A4", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <div className="admin-seo-icon-badge">
                         <FiGlobe size={15} />
                       </div>
                       <div>
-                        <strong style={{ fontSize: "14px", color: "#0A3B25", display: "block" }}>
+                        <strong className="admin-seo-title">
                           Pengaturan Metadata SEO & Google Ranking
                         </strong>
-                        <span style={{ fontSize: "11px", color: "#4A5B52" }}>
+                        <span className="admin-seo-sub">
                           Optimalkan judul, deskripsi, dan keyword agar artikel berada di peringkat atas Google
                         </span>
                       </div>
@@ -977,7 +949,7 @@ export default function AdminBlogPage() {
                         padding: "6px 14px",
                         fontSize: "12px",
                         fontWeight: 700,
-                        border: "none",
+                        border: "1px solid rgba(216, 194, 164, 0.4)",
                         cursor: "pointer",
                       }}
                       title="Otomatis buat Meta Title, Description, dan Keywords dari artikel"
@@ -989,21 +961,21 @@ export default function AdminBlogPage() {
 
                   {/* GOOGLE SERP LIVE PREVIEW */}
                   <div className="admin-serp-box">
-                    <span style={{ fontSize: "10px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "8px" }}>
+                    <span className="admin-serp-label">
                       Pratinjau Hasil Pencarian Google (SERP Preview)
                     </span>
                     <div style={{ fontFamily: "Arial, sans-serif" }}>
-                      <div style={{ fontSize: "12px", color: "#202124", display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px", flexWrap: "wrap" }}>
-                        <div style={{ width: "16px", height: "16px", borderRadius: "50%", background: "#0A3B25", color: "#fff", fontSize: "9px", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>
+                      <div style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px", flexWrap: "wrap" }}>
+                        <div style={{ width: "16px", height: "16px", borderRadius: "50%", background: "#0A3B25", color: "#fff", fontSize: "9px", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, border: "1px solid rgba(216, 194, 164, 0.3)" }}>
                           R
                         </div>
-                        <span style={{ color: "#202124", fontWeight: 500 }}>Rumah Indah Carpet</span>
-                        <span style={{ color: "#5f6368" }}>› blog › {formData.slug || "panduan-karpet"}</span>
+                        <span className="admin-serp-site">Rumah Indah Carpet</span>
+                        <span className="admin-serp-url">› blog › {formData.slug || "panduan-karpet"}</span>
                       </div>
-                      <h4 style={{ fontSize: "17px", color: "#1a0dab", fontWeight: 400, margin: "0 0 4px", lineHeight: "1.35", cursor: "pointer", wordBreak: "break-word" }}>
+                      <h4 className="admin-serp-title">
                         {formData.metaTitle || (formData.title ? `${formData.title} | Rumah Indah Carpet` : "Judul Artikel di Hasil Pencarian Google")}
                       </h4>
-                      <p style={{ fontSize: "12.5px", color: "#4d5156", lineHeight: "1.5", margin: 0, wordBreak: "break-word" }}>
+                      <p className="admin-serp-desc">
                         {formData.metaDescription || formData.excerpt || "Deskripsi ringkas yang menarik pembaca mengklik artikel Anda dari hasil pencarian Google..."}
                       </p>
                     </div>
@@ -1013,19 +985,16 @@ export default function AdminBlogPage() {
                   <div className="admin-form-group">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px", flexWrap: "wrap", gap: "4px" }}>
                       <label style={{ margin: 0 }}>
-                        Meta Title Google <span style={{ fontSize: "11px", fontWeight: 500, color: "#64748b" }}>(Judul Tag HTML)</span>
+                        Meta Title Google <span className="admin-label-sub">(Judul Tag HTML)</span>
                       </label>
                       <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          color:
-                            (formData.metaTitle?.length || 0) > 60
-                              ? "#ea580c"
-                              : (formData.metaTitle?.length || 0) >= 30
-                              ? "#16a34a"
-                              : "#64748b",
-                        }}
+                        className={`admin-char-count ${
+                          (formData.metaTitle?.length || 0) > 60
+                            ? "warning"
+                            : (formData.metaTitle?.length || 0) >= 30
+                            ? "optimal"
+                            : ""
+                        }`}
                       >
                         {formData.metaTitle?.length || 0} / 60 Karakter{" "}
                         {(formData.metaTitle?.length || 0) > 60
@@ -1048,19 +1017,16 @@ export default function AdminBlogPage() {
                   <div className="admin-form-group">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px", flexWrap: "wrap", gap: "4px" }}>
                       <label style={{ margin: 0 }}>
-                        Meta Description <span style={{ fontSize: "11px", fontWeight: 500, color: "#64748b" }}>(Snippet Pencarian Google)</span>
+                        Meta Description <span className="admin-label-sub">(Snippet Pencarian Google)</span>
                       </label>
                       <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          color:
-                            (formData.metaDescription?.length || 0) > 160
-                              ? "#ea580c"
-                              : (formData.metaDescription?.length || 0) >= 80
-                              ? "#16a34a"
-                              : "#64748b",
-                        }}
+                        className={`admin-char-count ${
+                          (formData.metaDescription?.length || 0) > 160
+                            ? "warning"
+                            : (formData.metaDescription?.length || 0) >= 80
+                            ? "optimal"
+                            : ""
+                        }`}
                       >
                         {formData.metaDescription?.length || 0} / 160 Karakter{" "}
                         {(formData.metaDescription?.length || 0) > 160
@@ -1104,29 +1070,29 @@ export default function AdminBlogPage() {
                     </div>
                   </div>
 
-                  {/* OPENGRAPH IMAGE & ROBOTS */}
+                  {/* OG IMAGE & ROBOTS */}
                   <div className="admin-form-row">
                     <div className="admin-form-group">
-                      <label>Gambar Sosial Media (OpenGraph / Share Preview)</label>
+                      <label>OG Image URL (Social Share)</label>
                       <input
                         type="text"
                         className="admin-input"
-                        placeholder="URL Gambar Pratinjau WhatsApp / FB (Opsional)"
+                        placeholder="Default mengambil Foto Sampul Artikel"
                         value={formData.ogImage}
                         onChange={(e) => setFormData({ ...formData, ogImage: e.target.value })}
                       />
                     </div>
 
                     <div className="admin-form-group">
-                      <label>Arahan Robot Indeksasi (Robots Directive)</label>
+                      <label>Pengindeksan Robot Google</label>
                       <select
                         className="admin-select"
                         value={formData.robotsIndex}
                         onChange={(e) => setFormData({ ...formData, robotsIndex: e.target.value })}
                       >
-                        <option value="index, follow">index, follow (Rekomendasi SEO)</option>
-                        <option value="noindex, follow">noindex, follow</option>
-                        <option value="noindex, nofollow">noindex, nofollow</option>
+                        <option value="index, follow">Index, Follow (Direkomendasikan SEO)</option>
+                        <option value="noindex, follow">NoIndex, Follow (Jangan Tampilkan di Google)</option>
+                        <option value="noindex, nofollow">NoIndex, NoFollow (Blokir Penuh)</option>
                       </select>
                     </div>
                   </div>
@@ -1159,7 +1125,7 @@ export default function AdminBlogPage() {
             <div className="admin-modal-header">
               <div>
                 <h3 style={{ margin: 0 }}>Edit Artikel & Metadata SEO</h3>
-                <span style={{ fontSize: "12px", color: "#94a3b8" }}>
+                <span className="admin-modal-subtitle">
                   Perbarui konten dan parameter pencarian Google
                 </span>
               </div>
@@ -1194,24 +1160,26 @@ export default function AdminBlogPage() {
                       value={formData.slug}
                       onChange={(e) => setFormData({ ...formData, slug: slugify(e.target.value) })}
                     />
-                    <small style={{ color: "#64748b", fontSize: "11px", marginTop: "4px", display: "block" }}>
+                    <small className="admin-form-hint">
                       URL: /blog/{formData.slug}
                     </small>
                   </div>
 
                   <div className="admin-form-group">
                     <label>Kategori Artikel</label>
-                    <select
-                      className="admin-select"
+                    <input
+                      type="text"
+                      list="blog-categories-edit"
+                      className="admin-input"
+                      placeholder="Ketik atau pilih kategori (contoh: Tips & Panduan)"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    >
+                    />
+                    <datalist id="blog-categories-edit">
                       {BLOG_CATEGORIES.filter((c) => c !== "Semua").map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
+                        <option key={cat} value={cat} />
                       ))}
-                    </select>
+                    </datalist>
                   </div>
                 </div>
 
@@ -1221,16 +1189,18 @@ export default function AdminBlogPage() {
                     <input
                       type="text"
                       className="admin-input"
+                      placeholder="Contoh: 5 Menit Baca"
                       value={formData.readTime}
                       onChange={(e) => setFormData({ ...formData, readTime: e.target.value })}
                     />
                   </div>
 
                   <div className="admin-form-group">
-                    <label>Tanggal Rilis</label>
+                    <label>Tanggal Rilis / Publikasi</label>
                     <input
                       type="text"
                       className="admin-input"
+                      placeholder="Contoh: Maret 2026"
                       value={formData.publishedAt}
                       onChange={(e) => setFormData({ ...formData, publishedAt: e.target.value })}
                     />
@@ -1256,6 +1226,7 @@ export default function AdminBlogPage() {
                     <input
                       type="text"
                       className="admin-input"
+                      placeholder="Masukkan URL Foto Sampul (https://...)"
                       value={formData.image}
                       onChange={(e) => setFormData({ ...formData, image: e.target.value })}
                     />
@@ -1272,7 +1243,7 @@ export default function AdminBlogPage() {
                   </div>
 
                   {formData.image && (
-                    <div style={{ width: "100%", height: "180px", borderRadius: "10px", overflow: "hidden", border: "1px solid #e2e8f0" }}>
+                    <div style={{ width: "100%", height: "180px", borderRadius: "10px", overflow: "hidden", border: "1px solid rgba(42, 97, 81, 0.3)" }}>
                       <img
                         src={formData.image}
                         alt="Preview Sampul"
@@ -1288,6 +1259,7 @@ export default function AdminBlogPage() {
                   <textarea
                     className="admin-textarea"
                     rows={2}
+                    placeholder="Ringkasan singkat artikel..."
                     value={formData.excerpt}
                     onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
                   />
@@ -1336,6 +1308,7 @@ export default function AdminBlogPage() {
                     className="admin-textarea"
                     rows={8}
                     required
+                    placeholder="Tulis paragraf artikel atau format Markdown di sini..."
                     value={formData.content}
                     onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                   />
@@ -1347,6 +1320,7 @@ export default function AdminBlogPage() {
                   <input
                     type="text"
                     className="admin-input"
+                    placeholder="karpet, interior, tips (pisahkan dengan koma)"
                     value={formData.tags}
                     onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
                   />
@@ -1358,14 +1332,14 @@ export default function AdminBlogPage() {
                 <div className="admin-seo-card">
                   <div className="admin-seo-card-header">
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <div style={{ width: "28px", height: "28px", borderRadius: "8px", background: "#0A3B25", color: "#D8C2A4", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <div className="admin-seo-icon-badge">
                         <FiGlobe size={15} />
                       </div>
                       <div>
-                        <strong style={{ fontSize: "14px", color: "#0A3B25", display: "block" }}>
+                        <strong className="admin-seo-title">
                           Pengaturan Metadata SEO & Google Ranking
                         </strong>
-                        <span style={{ fontSize: "11px", color: "#4A5B52" }}>
+                        <span className="admin-seo-sub">
                           Perbarui meta title, description, dan keyword untuk mempertahankan ranking Google
                         </span>
                       </div>
@@ -1381,7 +1355,7 @@ export default function AdminBlogPage() {
                         padding: "6px 14px",
                         fontSize: "12px",
                         fontWeight: 700,
-                        border: "none",
+                        border: "1px solid rgba(216, 194, 164, 0.4)",
                         cursor: "pointer",
                       }}
                       title="Otomatis buat Meta Title, Description, dan Keywords dari artikel"
@@ -1393,21 +1367,21 @@ export default function AdminBlogPage() {
 
                   {/* GOOGLE SERP LIVE PREVIEW */}
                   <div className="admin-serp-box">
-                    <span style={{ fontSize: "10px", fontWeight: 800, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "8px" }}>
+                    <span className="admin-serp-label">
                       Pratinjau Hasil Pencarian Google (SERP Preview)
                     </span>
                     <div style={{ fontFamily: "Arial, sans-serif" }}>
-                      <div style={{ fontSize: "12px", color: "#202124", display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px", flexWrap: "wrap" }}>
-                        <div style={{ width: "16px", height: "16px", borderRadius: "50%", background: "#0A3B25", color: "#fff", fontSize: "9px", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>
+                      <div style={{ fontSize: "12px", display: "flex", alignItems: "center", gap: "6px", marginBottom: "2px", flexWrap: "wrap" }}>
+                        <div style={{ width: "16px", height: "16px", borderRadius: "50%", background: "#0A3B25", color: "#fff", fontSize: "9px", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, border: "1px solid rgba(216, 194, 164, 0.3)" }}>
                           R
                         </div>
-                        <span style={{ color: "#202124", fontWeight: 500 }}>Rumah Indah Carpet</span>
-                        <span style={{ color: "#5f6368" }}>› blog › {formData.slug || "panduan-karpet"}</span>
+                        <span className="admin-serp-site">Rumah Indah Carpet</span>
+                        <span className="admin-serp-url">› blog › {formData.slug || "panduan-karpet"}</span>
                       </div>
-                      <h4 style={{ fontSize: "17px", color: "#1a0dab", fontWeight: 400, margin: "0 0 4px", lineHeight: "1.35", cursor: "pointer", wordBreak: "break-word" }}>
+                      <h4 className="admin-serp-title">
                         {formData.metaTitle || (formData.title ? `${formData.title} | Rumah Indah Carpet` : "Judul Artikel di Hasil Pencarian Google")}
                       </h4>
-                      <p style={{ fontSize: "12.5px", color: "#4d5156", lineHeight: "1.5", margin: 0, wordBreak: "break-word" }}>
+                      <p className="admin-serp-desc">
                         {formData.metaDescription || formData.excerpt || "Deskripsi ringkas yang menarik pembaca mengklik artikel Anda dari hasil pencarian Google..."}
                       </p>
                     </div>
@@ -1417,19 +1391,16 @@ export default function AdminBlogPage() {
                   <div className="admin-form-group">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px", flexWrap: "wrap", gap: "4px" }}>
                       <label style={{ margin: 0 }}>
-                        Meta Title Google <span style={{ fontSize: "11px", fontWeight: 500, color: "#64748b" }}>(Judul Tag HTML)</span>
+                        Meta Title Google <span className="admin-label-sub">(Judul Tag HTML)</span>
                       </label>
                       <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          color:
-                            (formData.metaTitle?.length || 0) > 60
-                              ? "#ea580c"
-                              : (formData.metaTitle?.length || 0) >= 30
-                              ? "#16a34a"
-                              : "#64748b",
-                        }}
+                        className={`admin-char-count ${
+                          (formData.metaTitle?.length || 0) > 60
+                            ? "warning"
+                            : (formData.metaTitle?.length || 0) >= 30
+                            ? "optimal"
+                            : ""
+                        }`}
                       >
                         {formData.metaTitle?.length || 0} / 60 Karakter{" "}
                         {(formData.metaTitle?.length || 0) > 60
@@ -1452,19 +1423,16 @@ export default function AdminBlogPage() {
                   <div className="admin-form-group">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px", flexWrap: "wrap", gap: "4px" }}>
                       <label style={{ margin: 0 }}>
-                        Meta Description <span style={{ fontSize: "11px", fontWeight: 500, color: "#64748b" }}>(Snippet Pencarian Google)</span>
+                        Meta Description <span className="admin-label-sub">(Snippet Pencarian Google)</span>
                       </label>
                       <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          color:
-                            (formData.metaDescription?.length || 0) > 160
-                              ? "#ea580c"
-                              : (formData.metaDescription?.length || 0) >= 80
-                              ? "#16a34a"
-                              : "#64748b",
-                        }}
+                        className={`admin-char-count ${
+                          (formData.metaDescription?.length || 0) > 160
+                            ? "warning"
+                            : (formData.metaDescription?.length || 0) >= 80
+                            ? "optimal"
+                            : ""
+                        }`}
                       >
                         {formData.metaDescription?.length || 0} / 160 Karakter{" "}
                         {(formData.metaDescription?.length || 0) > 160
@@ -1571,39 +1539,28 @@ export default function AdminBlogPage() {
               </button>
             </div>
             <div className="admin-modal-body" style={{ maxHeight: "75vh", overflowY: "auto", padding: "24px" }}>
-              <span
-                style={{
-                  display: "inline-block",
-                  padding: "3px 12px",
-                  borderRadius: "999px",
-                  background: "#0A3B25",
-                  color: "#fff",
-                  fontSize: "11px",
-                  fontWeight: 700,
-                  marginBottom: "10px",
-                }}
-              >
+              <span className="admin-blog-tag" style={{ marginBottom: "10px" }}>
                 {selectedArticle.category}
               </span>
-              <h2 style={{ fontSize: "20px", color: "#0A3B25", margin: "0 0 12px", lineHeight: "1.3" }}>
+              <h2 className="admin-preview-title">
                 {selectedArticle.title}
               </h2>
-              <div style={{ fontSize: "12px", color: "#64748b", marginBottom: "16px", display: "flex", gap: "12px" }}>
+              <div className="admin-preview-meta">
                 <span>📅 {selectedArticle.publishedAt}</span>
                 <span>⏱️ {selectedArticle.readTime}</span>
                 <span>👁️ {selectedArticle.views || 0} views</span>
               </div>
-              <div style={{ width: "100%", height: "220px", borderRadius: "12px", overflow: "hidden", marginBottom: "20px" }}>
+              <div style={{ width: "100%", height: "220px", borderRadius: "12px", overflow: "hidden", marginBottom: "20px", border: "1px solid rgba(42, 97, 81, 0.3)" }}>
                 <img
                   src={selectedArticle.image}
                   alt={selectedArticle.title}
                   style={{ width: "100%", height: "100%", objectFit: "cover" }}
                 />
               </div>
-              <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "10px", borderLeft: "4px solid #0A3B25", marginBottom: "20px", fontSize: "14px", fontStyle: "italic" }}>
+              <div className="admin-preview-excerpt">
                 {selectedArticle.excerpt}
               </div>
-              <div style={{ whiteSpace: "pre-wrap", fontSize: "13px", lineHeight: "1.7", color: "#334155" }}>
+              <div className="admin-preview-content">
                 {selectedArticle.content}
               </div>
             </div>
@@ -1662,7 +1619,7 @@ export default function AdminBlogPage() {
               >
                 "{selectedArticle.title}"
               </div>
-              <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
+              <p className="admin-form-hint" style={{ margin: 0 }}>
                 Tindakan ini akan menghapus artikel dari daftar blog publik dan database.
               </p>
             </div>

@@ -6,20 +6,29 @@ import Link from "next/link";
 import {
   FiArrowRight,
   FiGrid,
+  FiStar,
 } from "react-icons/fi";
 import {
   getStoredProducts,
   subscribeProducts,
   syncProductsFromDatabase,
+  calculateProductRatingFromTestimonials,
   DEFAULT_PRODUCTS,
 } from "@/lib/productStore";
+import {
+  getStoredTestimonials,
+  subscribeTestimonials,
+  syncTestimonialsFromDatabase,
+} from "@/lib/testimonialStore";
 
 function LatestArrival() {
   const [products, setProducts] = useState(DEFAULT_PRODUCTS);
+  const [testimonials, setTestimonials] = useState([]);
 
   useEffect(() => {
-    // 1. Initial cached products
+    // 1. Initial cached products & testimonials
     setProducts(getStoredProducts());
+    setTestimonials(getStoredTestimonials());
 
     // 2. Fetch fresh from Prisma PostgreSQL Database
     syncProductsFromDatabase().then((dbProducts) => {
@@ -28,12 +37,25 @@ function LatestArrival() {
       }
     });
 
-    // 3. Realtime subscription
-    const unsubscribe = subscribeProducts((updated) => {
+    syncTestimonialsFromDatabase().then((dbTestimonials) => {
+      if (Array.isArray(dbTestimonials) && dbTestimonials.length > 0) {
+        setTestimonials(dbTestimonials);
+      }
+    });
+
+    // 3. Realtime subscriptions
+    const unsubscribeProducts = subscribeProducts((updated) => {
       setProducts(updated);
     });
 
-    return () => unsubscribe();
+    const unsubscribeTestimonials = subscribeTestimonials((updated) => {
+      setTestimonials(updated);
+    });
+
+    return () => {
+      unsubscribeProducts();
+      unsubscribeTestimonials();
+    };
   }, []);
 
   // Filter products: prioritized by isNew === true, fallback to latest active products
@@ -64,6 +86,10 @@ function LatestArrival() {
             item.image ||
             "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=600";
 
+          const ratingData = calculateProductRatingFromTestimonials(item, testimonials);
+          const reviewCount = ratingData.reviews;
+          const avgRating = ratingData.rating;
+
           return (
             <div
               className="arrival-card"
@@ -88,6 +114,30 @@ function LatestArrival() {
 
               <div className="arrival-card-body">
                 <h3>{item.name}</h3>
+
+                <div className="catalog-card-rating" style={{ marginBottom: "12px" }}>
+                  <div className="catalog-stars">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <FiStar
+                        key={s}
+                        className="star-icon-sm"
+                        fill={reviewCount > 0 && s <= Math.round(avgRating) ? "#f59e0b" : "none"}
+                        color={reviewCount > 0 && s <= Math.round(avgRating) ? "#f59e0b" : "#cbd5e1"}
+                        size={13}
+                      />
+                    ))}
+                  </div>
+                  {reviewCount > 0 ? (
+                    <>
+                      <span className="catalog-rating-score">{avgRating.toFixed(1)}</span>
+                      <span className="catalog-reviews-count">({reviewCount} Ulasan)</span>
+                    </>
+                  ) : (
+                    <span className="catalog-reviews-count" style={{ fontStyle: "italic", opacity: 0.85 }}>
+                      Belum ada ulasan
+                    </span>
+                  )}
+                </div>
 
                 <p>{item.description || "Karpet dengan kualitas terbaik untuk masjid, hotel, kantor, dan hunian."}</p>
 

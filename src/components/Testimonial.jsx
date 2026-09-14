@@ -82,8 +82,25 @@ function Testimonial() {
 
         <div className="testimonial-grid">
           <div className="testimonial-info">
-            <div className="stars">
-              {"⭐".repeat(Math.max(1, Math.min(5, currentItem.rating || 5)))}
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "8px" }}>
+              <div className="stars">
+                {"⭐".repeat(Math.max(1, Math.min(5, currentItem.rating || 5)))}
+              </div>
+              {currentItem.category && (
+                <span
+                  style={{
+                    fontSize: "0.75rem",
+                    padding: "3px 10px",
+                    borderRadius: "20px",
+                    background: "rgba(42, 97, 81, 0.12)",
+                    color: "#2A6151",
+                    fontWeight: "600",
+                    border: "1px solid rgba(42, 97, 81, 0.25)",
+                  }}
+                >
+                  {currentItem.category}
+                </span>
+              )}
             </div>
 
             <p className="testimonial-text">

@@ -12,12 +12,19 @@ import {
   FiChevronRight,
   FiCheck,
   FiImage,
+  FiStar,
 } from "react-icons/fi";
 import {
   getStoredProducts,
   subscribeProducts,
   syncProductsFromDatabase,
+  calculateProductRatingFromTestimonials,
 } from "@/lib/productStore";
+import {
+  getStoredTestimonials,
+  subscribeTestimonials,
+  syncTestimonialsFromDatabase,
+} from "@/lib/testimonialStore";
 
 const DEFAULT_CATEGORIES = [
   "Semua",
@@ -35,6 +42,7 @@ function Catalog() {
   const searchParams = useSearchParams();
 
   const [products, setProducts] = useState([]);
+  const [testimonials, setTestimonials] = useState([]);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [searchTerm, setSearchTerm] = useState("");
@@ -46,10 +54,11 @@ function Catalog() {
     []
   );
 
-  // Load products & categories from Database Prisma
+  // Load products & categories & testimonials from Database Prisma
   useEffect(() => {
-    // 1. Initial cached products
+    // 1. Initial cached products & testimonials
     setProducts(getStoredProducts().filter((p) => p.status !== "Nonaktif"));
+    setTestimonials(getStoredTestimonials());
 
     // 2. Fetch fresh products from Prisma DB
     syncProductsFromDatabase().then((dbProducts) => {
@@ -58,7 +67,14 @@ function Catalog() {
       }
     });
 
-    // 3. Fetch categories from Prisma DB
+    // 3. Fetch fresh testimonials from Prisma DB
+    syncTestimonialsFromDatabase().then((dbTestimonials) => {
+      if (Array.isArray(dbTestimonials) && dbTestimonials.length > 0) {
+        setTestimonials(dbTestimonials);
+      }
+    });
+
+    // 4. Fetch categories from Prisma DB
     fetch("/api/categories")
       .then((res) => res.json())
       .then((json) => {
@@ -73,11 +89,19 @@ function Catalog() {
       })
       .catch((err) => console.warn("Fetch categories error:", err));
 
-    // 4. Subscribe to realtime product changes
-    const unsubscribe = subscribeProducts((updated) => {
+    // 5. Subscribe to realtime product & testimonial changes
+    const unsubscribeProducts = subscribeProducts((updated) => {
       setProducts(updated.filter((p) => p.status !== "Nonaktif"));
     });
-    return () => unsubscribe();
+
+    const unsubscribeTestimonials = subscribeTestimonials((updated) => {
+      setTestimonials(updated);
+    });
+
+    return () => {
+      unsubscribeProducts();
+      unsubscribeTestimonials();
+    };
   }, []);
 
   // Sync state with URL search parameters (from Beranda HeroSearch or Direct Link)
@@ -265,7 +289,12 @@ function Catalog() {
           {currentItems.length > 0 ? (
             <div className="catalog-grid">
               {currentItems.map((item, idx) => (
-                <CatalogCardItem key={item.id || idx} item={item} idx={idx} />
+                <CatalogCardItem
+                  key={item.id || idx}
+                  item={item}
+                  idx={idx}
+                  testimonials={testimonials}
+                />
               ))}
             </div>
           ) : (
@@ -330,7 +359,7 @@ function Catalog() {
   );
 }
 
-function CatalogCardItem({ item, idx }) {
+function CatalogCardItem({ item, idx, testimonials = [] }) {
   const [orientation, setOrientation] = useState("landscape");
   const [imgLoaded, setImgLoaded] = useState(false);
   const [currentImg, setCurrentImg] = useState(
@@ -369,6 +398,11 @@ function CatalogCardItem({ item, idx }) {
     Array.isArray(item.images) && item.images.length > 1
       ? item.images.length
       : 0;
+
+  // Hitung rating & review ASLI dari data testimoni
+  const ratingData = calculateProductRatingFromTestimonials(item, testimonials);
+  const reviewCount = ratingData.reviews;
+  const avgRating = ratingData.rating;
 
   return (
     <div
@@ -416,6 +450,30 @@ function CatalogCardItem({ item, idx }) {
             {item.name}
           </Link>
         </h3>
+
+        <div className="catalog-card-rating">
+          <div className="catalog-stars">
+            {[1, 2, 3, 4, 5].map((s) => (
+              <FiStar
+                key={s}
+                className="star-icon-sm"
+                fill={reviewCount > 0 && s <= Math.round(avgRating) ? "#f59e0b" : "none"}
+                color={reviewCount > 0 && s <= Math.round(avgRating) ? "#f59e0b" : "#cbd5e1"}
+                size={13}
+              />
+            ))}
+          </div>
+          {reviewCount > 0 ? (
+            <>
+              <span className="catalog-rating-score">{avgRating.toFixed(1)}</span>
+              <span className="catalog-reviews-count">({reviewCount} Ulasan)</span>
+            </>
+          ) : (
+            <span className="catalog-reviews-count" style={{ fontStyle: "italic", opacity: 0.85 }}>
+              Belum ada ulasan
+            </span>
+          )}
+        </div>
 
         <Link href={`/product/${item.id}`} className="catalog-btn">
           <span>Detail Produk</span>

@@ -916,45 +916,32 @@ export default function ProductsPage() {
                 {/* KATEGORI */}
                 <div className="admin-form-group">
                   <label>Kategori Karpet</label>
-                  <select
-                    className="admin-select"
+                  <input
+                    type="text"
+                    list="product-categories-add"
+                    className="admin-input"
+                    placeholder="Pilih atau ketik kategori karpet baru..."
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  >
+                  />
+                  <datalist id="product-categories-add">
                     {categoriesList.map((cat) => (
-                      <option key={cat.id || cat.name} value={cat.name}>
-                        {cat.name}
-                      </option>
+                      <option key={cat.id || cat.name} value={cat.name} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
 
-                {/* STATUS & RATING */}
-                <div className="admin-form-row">
-                  <div className="admin-form-group">
-                    <label>Status Publikasi</label>
-                    <select
-                      className="admin-select"
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    >
-                      <option value="Aktif">Aktif (Tampilkan di Katalog)</option>
-                      <option value="Nonaktif">Nonaktif (Draft)</option>
-                    </select>
-                  </div>
-
-                  <div className="admin-form-group">
-                    <label>Rating Produk</label>
-                    <select
-                      className="admin-select"
-                      value={formData.rating}
-                      onChange={(e) => setFormData({ ...formData, rating: e.target.value })}
-                    >
-                      <option value="5">⭐⭐⭐⭐⭐ (5 Bintang)</option>
-                      <option value="4">⭐⭐⭐⭐ (4 Bintang)</option>
-                      <option value="3">⭐⭐⭐ (3 Bintang)</option>
-                    </select>
-                  </div>
+                {/* STATUS */}
+                <div className="admin-form-group">
+                  <label>Status Publikasi</label>
+                  <select
+                    className="admin-select"
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  >
+                    <option value="Aktif">Aktif (Tampilkan di Katalog)</option>
+                    <option value="Nonaktif">Nonaktif (Draft)</option>
+                  </select>
                 </div>
 
                 {/* TAMPILAN BERANDA (KOLEKSI UNGGULAN & PRODUK TERBARU) */}
@@ -1239,45 +1226,32 @@ export default function ProductsPage() {
                 {/* KATEGORI */}
                 <div className="admin-form-group">
                   <label>Kategori Karpet</label>
-                  <select
-                    className="admin-select"
+                  <input
+                    type="text"
+                    list="product-categories-edit"
+                    className="admin-input"
+                    placeholder="Pilih atau ketik kategori karpet baru..."
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  >
+                  />
+                  <datalist id="product-categories-edit">
                     {categoriesList.map((cat) => (
-                      <option key={cat.id || cat.name} value={cat.name}>
-                        {cat.name}
-                      </option>
+                      <option key={cat.id || cat.name} value={cat.name} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
 
-                {/* STATUS & RATING */}
-                <div className="admin-form-row">
-                  <div className="admin-form-group">
-                    <label>Status Publikasi</label>
-                    <select
-                      className="admin-select"
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    >
-                      <option value="Aktif">Aktif (Tampilkan di Katalog)</option>
-                      <option value="Nonaktif">Nonaktif (Draft)</option>
-                    </select>
-                  </div>
-
-                  <div className="admin-form-group">
-                    <label>Rating Produk</label>
-                    <select
-                      className="admin-select"
-                      value={formData.rating}
-                      onChange={(e) => setFormData({ ...formData, rating: e.target.value })}
-                    >
-                      <option value="5">⭐⭐⭐⭐⭐ (5 Bintang)</option>
-                      <option value="4">⭐⭐⭐⭐ (4 Bintang)</option>
-                      <option value="3">⭐⭐⭐ (3 Bintang)</option>
-                    </select>
-                  </div>
+                {/* STATUS */}
+                <div className="admin-form-group">
+                  <label>Status Publikasi</label>
+                  <select
+                    className="admin-select"
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  >
+                    <option value="Aktif">Aktif (Tampilkan di Katalog)</option>
+                    <option value="Nonaktif">Nonaktif (Draft)</option>
+                  </select>
                 </div>
 
                 {/* TAMPILAN BERANDA (KOLEKSI UNGGULAN & PRODUK TERBARU) */}

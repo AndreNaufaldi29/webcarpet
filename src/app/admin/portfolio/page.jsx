@@ -704,17 +704,21 @@ export default function PortfolioPage() {
                 <div className="admin-form-row">
                   <div className="admin-form-group">
                     <label>Kategori Proyek</label>
-                    <select
-                      className="admin-select"
+                    <input
+                      type="text"
+                      list="portfolio-categories-add"
+                      className="admin-input"
+                      placeholder="Pilih atau ketik kategori proyek..."
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    >
+                    />
+                    <datalist id="portfolio-categories-add">
                       <option value="Masjid">Masjid & Musholla</option>
                       <option value="Hotel">Hotel & Ballroom</option>
                       <option value="Kantor">Kantor & Komersial</option>
                       <option value="Rumah">Rumah & Hunian</option>
                       <option value="Custom">Karpet Custom</option>
-                    </select>
+                    </datalist>
                   </div>
 
                   <div className="admin-form-group">
@@ -996,17 +1000,21 @@ export default function PortfolioPage() {
                 <div className="admin-form-row">
                   <div className="admin-form-group">
                     <label>Kategori Proyek</label>
-                    <select
-                      className="admin-select"
+                    <input
+                      type="text"
+                      list="portfolio-categories-edit"
+                      className="admin-input"
+                      placeholder="Pilih atau ketik kategori proyek..."
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    >
+                    />
+                    <datalist id="portfolio-categories-edit">
                       <option value="Masjid">Masjid & Musholla</option>
                       <option value="Hotel">Hotel & Ballroom</option>
                       <option value="Kantor">Kantor & Komersial</option>
                       <option value="Rumah">Rumah & Hunian</option>
                       <option value="Custom">Karpet Custom</option>
-                    </select>
+                    </datalist>
                   </div>
 
                   <div className="admin-form-group">

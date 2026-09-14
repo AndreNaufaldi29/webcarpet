@@ -2640,6 +2640,10 @@ body.dark .form-input-field select {
   cursor: pointer;
 }
 
+.input-with-icon select {
+  padding-left: 46px !important;
+}
+
 .input-with-icon.textarea-wrapper {
   align-items: flex-start;
 }

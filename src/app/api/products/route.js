@@ -27,13 +27,50 @@ export async function GET(request) {
       ];
     }
 
-    const products = await prisma.product.findMany({
-      where,
-      orderBy: { id: "asc" },
+    const [products, testimonials] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        orderBy: { id: "asc" },
+      }),
+      prisma.testimonial.findMany({
+        where: {
+          status: "Aktif",
+        },
+      }),
+    ]);
+
+    const enrichedProducts = products.map((prod) => {
+      const pName = (prod.name || "").toLowerCase().trim();
+      const pCat = (prod.category || "").toLowerCase().trim();
+
+      const matchedTestimonials = testimonials.filter((t) => {
+        const tProd = (t.productName || "").toLowerCase().trim();
+        const tCat = (t.category || "").toLowerCase().trim();
+        if (tProd && (tProd === pName || pName.includes(tProd) || tProd.includes(pName))) return true;
+        if (!tProd && tCat && (tCat === pCat || pCat.includes(tCat) || tCat.includes(pCat))) return true;
+        return false;
+      });
+
+      const count = matchedTestimonials.length;
+      const avg =
+        count > 0
+          ? parseFloat(
+              (
+                matchedTestimonials.reduce((acc, t) => acc + (Number(t.rating) || 5), 0) /
+                count
+              ).toFixed(1)
+            )
+          : 0;
+
+      return {
+        ...prod,
+        reviews: count,
+        rating: avg,
+      };
     });
 
     return NextResponse.json(
-      { success: true, data: products },
+      { success: true, data: enrichedProducts },
       {
         headers: {
           "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",

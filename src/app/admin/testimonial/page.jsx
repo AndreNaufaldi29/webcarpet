@@ -6,12 +6,23 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import {
   getStoredTestimonials,
   subscribeTestimonials,
+  syncTestimonialsFromDatabase,
   approveTestimonial,
   rejectTestimonial,
   addTestimonial,
   updateTestimonial,
   deleteTestimonial,
 } from "@/lib/testimonialStore";
+import {
+  getStoredCategories,
+  subscribeCategories,
+  syncCategoriesFromDatabase,
+} from "@/lib/categoryStore";
+import {
+  getStoredProducts,
+  subscribeProducts,
+  syncProductsFromDatabase,
+} from "@/lib/productStore";
 
 import {
   FiPlus,
@@ -29,6 +40,7 @@ import {
   FiUpload,
   FiVideo,
   FiImage,
+  FiLayers,
 } from "react-icons/fi";
 
 const avatarColors = [
@@ -46,6 +58,8 @@ export default function TestimonialPage() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const [testimonials, setTestimonials] = useState([]);
+  const [categoriesList, setCategoriesList] = useState([]);
+  const [productsList, setProductsList] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("Semua");
   const [ratingFilter, setRatingFilter] = useState("Semua");
@@ -63,6 +77,7 @@ export default function TestimonialPage() {
     name: "",
     role: "",
     category: "Karpet Masjid",
+    productName: "",
     city: "",
     text: "",
     rating: 5,
@@ -84,12 +99,20 @@ export default function TestimonialPage() {
       const data = await syncTestimonialsFromDatabase();
       if (Array.isArray(data)) {
         setTestimonials(data);
-        if (showNotification) {
-          showToast("Data testimonial berhasil disinkronkan dari Database Prisma!");
-        }
+      }
+      const dbCategories = await syncCategoriesFromDatabase();
+      if (Array.isArray(dbCategories)) {
+        setCategoriesList(dbCategories);
+      }
+      const dbProducts = await syncProductsFromDatabase();
+      if (Array.isArray(dbProducts)) {
+        setProductsList(dbProducts);
+      }
+      if (showNotification) {
+        showToast("Data testimonial, kategori & produk berhasil disinkronkan!");
       }
     } catch (err) {
-      console.warn("Gagal sinkron database testimoni:", err);
+      console.warn("Gagal sinkron database testimoni & kategori:", err);
       if (showNotification) {
         showToast("Koneksi database gagal, menampilkan cache lokal.");
       }
@@ -101,11 +124,27 @@ export default function TestimonialPage() {
   // Load from store & subscribe
   useEffect(() => {
     setTestimonials(getStoredTestimonials());
+    setCategoriesList(getStoredCategories());
+    setProductsList(getStoredProducts());
     fetchTestimonialsFromDB(false);
-    const unsubscribe = subscribeTestimonials((updated) => {
+
+    const unsubTestimonials = subscribeTestimonials((updated) => {
       setTestimonials(updated);
     });
-    return () => unsubscribe();
+
+    const unsubCategories = subscribeCategories((updated) => {
+      setCategoriesList(updated);
+    });
+
+    const unsubProducts = subscribeProducts((updated) => {
+      setProductsList(updated);
+    });
+
+    return () => {
+      unsubTestimonials();
+      unsubCategories();
+      unsubProducts();
+    };
   }, []);
 
   // Handle Photo & Video Upload
@@ -174,10 +213,12 @@ export default function TestimonialPage() {
   };
 
   const handleOpenAdd = () => {
+    const defaultCat = categoriesList.length > 0 ? categoriesList[0].name : "Karpet Masjid";
     setFormData({
       name: "",
       role: "",
-      category: "Karpet Masjid",
+      category: defaultCat,
+      productName: "",
       city: "",
       text: "",
       rating: 5,
@@ -189,10 +230,12 @@ export default function TestimonialPage() {
 
   const handleOpenEdit = (item) => {
     setSelectedItem(item);
+    const defaultCat = categoriesList.length > 0 ? categoriesList[0].name : "Karpet Masjid";
     setFormData({
       name: item.name || "",
       role: item.role || "",
-      category: item.category || "Karpet Masjid",
+      category: item.category || defaultCat,
+      productName: item.productName || "",
       city: item.city || "",
       text: item.text || item.review || "",
       rating: item.rating || 5,
@@ -238,6 +281,7 @@ export default function TestimonialPage() {
       name: formData.name,
       role: formData.role,
       category: formData.category,
+      productName: formData.productName,
       city: formData.city,
       review: formData.text,
       rating: parseInt(formData.rating) || 5,
@@ -262,6 +306,7 @@ export default function TestimonialPage() {
       name: formData.name,
       role: formData.role,
       category: formData.category,
+      productName: formData.productName,
       city: formData.city,
       text: formData.text,
       rating: parseInt(formData.rating) || 5,
@@ -783,17 +828,47 @@ export default function TestimonialPage() {
                     <select
                       className="admin-select"
                       value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                      onChange={(e) => {
+                        const newCat = e.target.value;
+                        setFormData({ ...formData, category: newCat, productName: "" });
+                      }}
                     >
-                      <option value="Karpet Masjid">Karpet Masjid & Musholla</option>
-                      <option value="Karpet Hotel">Karpet Hotel & Ballroom</option>
-                      <option value="Karpet Kantor">Karpet Kantor & Komersial</option>
-                      <option value="Karpet Rumah">Karpet Rumah & Residensial</option>
-                      <option value="Karpet Custom">Karpet Custom</option>
-                      <option value="Aksesoris">Aksesoris & Lainnya</option>
+                      {formData.category && !categoriesList.some((c) => c.name === formData.category) && (
+                        <option value={formData.category}>{formData.category}</option>
+                      )}
+                      {categoriesList.map((cat) => (
+                        <option key={cat.id || cat.name} value={cat.name}>
+                          {cat.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
+                  <div className="admin-form-group">
+                    <label>Produk Karpet ({formData.category || "Karpet"})</label>
+                    <select
+                      className="admin-select"
+                      value={formData.productName}
+                      onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
+                    >
+                      <option value="">-- Pilih Produk {formData.category || "Karpet"} --</option>
+                      {productsList
+                        .filter((p) => {
+                          if (!formData.category) return true;
+                          const cA = (p.category || "").toLowerCase().trim();
+                          const cB = (formData.category || "").toLowerCase().trim();
+                          return cA === cB || cA.includes(cB) || cB.includes(cA);
+                        })
+                        .map((prod) => (
+                          <option key={prod.id || prod.name} value={prod.name}>
+                            {prod.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="admin-form-row">
                   <div className="admin-form-group">
                     <label>Rating Bintang</label>
                     <select
@@ -806,6 +881,19 @@ export default function TestimonialPage() {
                       <option value="3">⭐⭐⭐ (3 Bintang)</option>
                       <option value="2">⭐⭐ (2 Bintang)</option>
                       <option value="1">⭐ (1 Bintang)</option>
+                    </select>
+                  </div>
+
+                  <div className="admin-form-group">
+                    <label>Status Publikasi</label>
+                    <select
+                      className="admin-select"
+                      value={formData.status}
+                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    >
+                      <option value="Aktif">✓ Aktif (Tampil di Beranda)</option>
+                      <option value="Menunggu Persetujuan">⏳ Menunggu Persetujuan</option>
+                      <option value="Ditolak">✕ Ditolak / Arsip</option>
                     </select>
                   </div>
                 </div>
@@ -985,17 +1073,47 @@ export default function TestimonialPage() {
                     <select
                       className="admin-select"
                       value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                      onChange={(e) => {
+                        const newCat = e.target.value;
+                        setFormData({ ...formData, category: newCat, productName: "" });
+                      }}
                     >
-                      <option value="Karpet Masjid">Karpet Masjid & Musholla</option>
-                      <option value="Karpet Hotel">Karpet Hotel & Ballroom</option>
-                      <option value="Karpet Kantor">Karpet Kantor & Komersial</option>
-                      <option value="Karpet Rumah">Karpet Rumah & Residensial</option>
-                      <option value="Karpet Custom">Karpet Custom</option>
-                      <option value="Aksesoris">Aksesoris & Lainnya</option>
+                      {formData.category && !categoriesList.some((c) => c.name === formData.category) && (
+                        <option value={formData.category}>{formData.category}</option>
+                      )}
+                      {categoriesList.map((cat) => (
+                        <option key={cat.id || cat.name} value={cat.name}>
+                          {cat.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
+                  <div className="admin-form-group">
+                    <label>Produk Karpet ({formData.category || "Karpet"})</label>
+                    <select
+                      className="admin-select"
+                      value={formData.productName}
+                      onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
+                    >
+                      <option value="">-- Pilih Produk {formData.category || "Karpet"} --</option>
+                      {productsList
+                        .filter((p) => {
+                          if (!formData.category) return true;
+                          const cA = (p.category || "").toLowerCase().trim();
+                          const cB = (formData.category || "").toLowerCase().trim();
+                          return cA === cB || cA.includes(cB) || cB.includes(cA);
+                        })
+                        .map((prod) => (
+                          <option key={prod.id || prod.name} value={prod.name}>
+                            {prod.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="admin-form-row">
                   <div className="admin-form-group">
                     <label>Rating Bintang</label>
                     <select
@@ -1008,6 +1126,19 @@ export default function TestimonialPage() {
                       <option value="3">⭐⭐⭐ (3 Bintang)</option>
                       <option value="2">⭐⭐ (2 Bintang)</option>
                       <option value="1">⭐ (1 Bintang)</option>
+                    </select>
+                  </div>
+
+                  <div className="admin-form-group">
+                    <label>Status Publikasi</label>
+                    <select
+                      className="admin-select"
+                      value={formData.status}
+                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    >
+                      <option value="Aktif">✓ Aktif (Tampil di Beranda)</option>
+                      <option value="Menunggu Persetujuan">⏳ Menunggu Persetujuan</option>
+                      <option value="Ditolak">✕ Ditolak / Arsip</option>
                     </select>
                   </div>
                 </div>

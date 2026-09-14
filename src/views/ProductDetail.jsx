@@ -13,6 +13,11 @@ import {
   subscribeSettings,
   DEFAULT_SETTINGS,
 } from "@/lib/settingsStore";
+import {
+  getStoredTestimonials,
+  subscribeTestimonials,
+  syncTestimonialsFromDatabase,
+} from "@/lib/testimonialStore";
 
 import {
   FiArrowLeft,
@@ -28,8 +33,11 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiImage,
+  FiStar,
+  FiMessageSquare,
+  FiAward,
 } from "react-icons/fi";
-import { FaWhatsapp, FaStar } from "react-icons/fa";
+import { FaWhatsapp } from "react-icons/fa";
 
 export default function ProductDetail() {
   const params = useParams() || {};
@@ -38,6 +46,7 @@ export default function ProductDetail() {
   const [products, setProducts] = useState(DEFAULT_PRODUCTS);
   const [dbProduct, setDbProduct] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [testimonials, setTestimonials] = useState([]);
 
   // Lightbox / Image detail modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -68,11 +77,27 @@ export default function ProductDetail() {
         .catch((err) => console.warn("Fetch product detail error:", err));
     }
 
-    // 3. Subscribe to product updates
-    const unsubscribe = subscribeProducts((updated) => {
+    // 3. Load & sync testimonials
+    setTestimonials(getStoredTestimonials());
+    syncTestimonialsFromDatabase().then((data) => {
+      if (Array.isArray(data) && data.length > 0) {
+        setTestimonials(data);
+      }
+    });
+
+    // 4. Subscriptions
+    const unsubProducts = subscribeProducts((updated) => {
       setProducts(updated);
     });
-    return () => unsubscribe();
+
+    const unsubTestimonials = subscribeTestimonials((updated) => {
+      setTestimonials(updated);
+    });
+
+    return () => {
+      unsubProducts();
+      unsubTestimonials();
+    };
   }, [id]);
 
   const product =
@@ -226,6 +251,38 @@ export default function ProductDetail() {
     setTouchStartY(null);
   };
 
+  // Filter testimoni yang sesuai dengan produk atau kategori produk ini
+  const activeTestimonials = testimonials.filter(
+    (t) => t.status === "Aktif" || !t.status
+  );
+
+  const productTestimonials = activeTestimonials.filter((t) => {
+    const tProd = (t.productName || "").toLowerCase().trim();
+    const pName = (product.name || "").toLowerCase().trim();
+    const tCat = (t.category || "").toLowerCase().trim();
+    const pCat = (product.category || "").toLowerCase().trim();
+
+    if (tProd && (tProd === pName || pName.includes(tProd) || tProd.includes(pName))) {
+      return true;
+    }
+    if (!tProd && tCat && (tCat === pCat || pCat.includes(tCat) || tCat.includes(pCat))) {
+      return true;
+    }
+    return false;
+  });
+
+  const effectiveReviewsCount = productTestimonials.length;
+
+  const effectiveRating =
+    productTestimonials.length > 0
+      ? (
+          productTestimonials.reduce(
+            (acc, t) => acc + (Number(t.rating) || 5),
+            0
+          ) / productTestimonials.length
+        )
+      : 0;
+
   return (
     <div className="product-detail-page-wrapper">
       <section className="product-detail-page">
@@ -286,14 +343,50 @@ export default function ProductDetail() {
 
             <h1>{product.name}</h1>
 
+            {/* STAR RATING BAR */}
             <div className="product-rating">
-              <div className="rating-stars">
-                {[...Array(5)].map((_, i) => (
-                  <FaStar key={i} size={14} className="star-icon" />
+              <div
+                className="rating-stars"
+                title={
+                  effectiveReviewsCount > 0
+                    ? `Rating ${effectiveRating.toFixed(1)} dari 5 Bintang`
+                    : "Belum ada ulasan untuk produk ini"
+                }
+              >
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <FiStar
+                    key={star}
+                    className="star-icon"
+                    fill={
+                      effectiveReviewsCount > 0 && star <= Math.round(effectiveRating)
+                        ? "#f59e0b"
+                        : "none"
+                    }
+                    color={
+                      effectiveReviewsCount > 0 && star <= Math.round(effectiveRating)
+                        ? "#f59e0b"
+                        : "#cbd5e1"
+                    }
+                    size={17}
+                  />
                 ))}
               </div>
-              <span className="rating-count">
-                ({product.reviews || 24} Ulasan Pelanggan)
+              {effectiveReviewsCount > 0 ? (
+                <>
+                  <span className="rating-score-badge">{effectiveRating.toFixed(1)}</span>
+                  <span className="rating-divider">•</span>
+                  <a href="#ulasan-produk" className="rating-count" title="Lihat semua ulasan pelanggan">
+                    {effectiveReviewsCount} Ulasan Pelanggan
+                  </a>
+                </>
+              ) : (
+                <a href="#ulasan-produk" className="rating-count" style={{ fontStyle: "italic", opacity: 0.85 }}>
+                  Belum ada ulasan
+                </a>
+              )}
+              <span className="product-verified-badge">
+                <FiCheckCircle size={13} />
+                <span>Produk Terverifikasi</span>
               </span>
             </div>
 
@@ -366,6 +459,179 @@ export default function ProductDetail() {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* CUSTOMER REVIEWS & TESTIMONIALS SECTION */}
+        <div className="product-reviews-section" id="ulasan-produk">
+          <div className="product-section-heading">
+            <span className="section-sub-badge">ULASAN & TESTIMONI KLIEN</span>
+            <h2>Pengalaman Pelanggan Menggunakan {product.name}</h2>
+            <p>Ulasan asli dan dokumentasi pemasangan nyata dari pengurus masjid, hotel, dan kantor di seluruh Indonesia</p>
+          </div>
+
+          {/* RATING SUMMARY BANNER */}
+          <div className="product-reviews-summary-card">
+            <div className="reviews-summary-left">
+              <div className="big-rating-score">
+                {effectiveReviewsCount > 0 ? effectiveRating.toFixed(1) : "0.0"}
+              </div>
+              <div className="big-rating-stars">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <FiStar
+                    key={star}
+                    fill={
+                      effectiveReviewsCount > 0 && star <= Math.round(effectiveRating)
+                        ? "#f59e0b"
+                        : "none"
+                    }
+                    color={
+                      effectiveReviewsCount > 0 && star <= Math.round(effectiveRating)
+                        ? "#f59e0b"
+                        : "#cbd5e1"
+                    }
+                    size={22}
+                  />
+                ))}
+              </div>
+              <div className="big-rating-total">
+                {effectiveReviewsCount > 0 ? (
+                  <>
+                    Berdasarkan <strong>{effectiveReviewsCount} ulasan</strong> pelanggan
+                  </>
+                ) : (
+                  "Belum ada ulasan untuk produk ini"
+                )}
+              </div>
+              <div className="reviews-satisfaction-pill">
+                <FiAward size={14} />
+                <span>
+                  {effectiveReviewsCount > 0
+                    ? `${(
+                        (productTestimonials.filter((t) => (Number(t.rating) || 5) >= 4).length /
+                          effectiveReviewsCount) *
+                        100
+                      ).toFixed(0)}% Puas & Merekomendasikan`
+                    : "Kualitas Terjamin"}
+                </span>
+              </div>
+            </div>
+
+            <div className="reviews-summary-bars">
+              {[5, 4, 3, 2, 1].map((starScore) => {
+                const matchingCount = productTestimonials.filter(
+                  (t) => Math.round(Number(t.rating) || 5) === starScore
+                ).length;
+                const barPct =
+                  productTestimonials.length > 0
+                    ? (matchingCount / productTestimonials.length) * 100
+                    : 0;
+
+                return (
+                  <div key={starScore} className="rating-bar-row">
+                    <span className="rating-bar-label">{starScore} Bintang</span>
+                    <div className="rating-bar-track">
+                      <div
+                        className="rating-bar-fill"
+                        style={{ width: `${barPct}%` }}
+                      />
+                    </div>
+                    <span className="rating-bar-count">{matchingCount}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="reviews-summary-cta">
+              <h4>Pernah Memesan Karpet Ini?</h4>
+              <p>Bagikan kepuasan Anda dan bantu calon pelanggan lain menentukan pilihan.</p>
+              <Link href="/#kirim-testimoni" className="write-review-btn">
+                <FiStar size={16} />
+                <span>Tulis Testimoni Anda</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* LIST OF REVIEWS */}
+          {productTestimonials.length > 0 ? (
+            <div className="product-reviews-grid">
+              {productTestimonials.map((t, idx) => (
+                <div key={t.id || idx} className="product-review-card">
+                  <div className="review-card-header">
+                    <div className="reviewer-avatar-wrap">
+                      {t.photo ? (
+                        <img src={t.photo} alt={t.name} className="reviewer-avatar" />
+                      ) : (
+                        <div
+                          className="reviewer-avatar-placeholder"
+                          style={{ background: t.avatarBg || "#0A3B25" }}
+                        >
+                          {t.name?.charAt(0) || "U"}
+                        </div>
+                      )}
+                    </div>
+                    <div className="reviewer-meta">
+                      <h4>{t.name}</h4>
+                      <p>
+                        {t.role || "Pelanggan Rumah Indah Carpet"}
+                        {t.city ? ` • ${t.city}` : ""}
+                      </p>
+                    </div>
+                    <div className="review-date-badge">{t.date || "Terverifikasi"}</div>
+                  </div>
+
+                  <div className="review-card-rating">
+                    <div className="review-card-stars">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <FiStar
+                          key={star}
+                          fill={star <= (Number(t.rating) || 5) ? "#f59e0b" : "none"}
+                          color={star <= (Number(t.rating) || 5) ? "#f59e0b" : "#d1d5db"}
+                          size={14}
+                        />
+                      ))}
+                    </div>
+                    <span className="review-card-rating-text">
+                      {t.rating || 5}.0 / 5.0
+                    </span>
+                  </div>
+
+                  <p className="review-card-text">
+                    "{t.text || t.review}"
+                  </p>
+
+                  {/* ATTACHED MEDIA (FOTO/VIDEO) */}
+                  {t.media && t.media.length > 0 && (
+                    <div className="review-card-media-row">
+                      {t.media.map((m, mIdx) => (
+                        <div key={mIdx} className="review-media-thumb">
+                          {m.type === "image" ? (
+                            <img src={m.src} alt={m.name || "Foto Dokumentasi"} />
+                          ) : (
+                            <video src={m.src} muted />
+                          )}
+                          <span className="media-type-tag">
+                            {m.type === "image" ? "📷 Foto" : "🎥 Video"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="product-reviews-empty">
+              <FiMessageSquare size={36} className="empty-icon" />
+              <h3>Belum Ada Testimoni Tertulis untuk {product.name}</h3>
+              <p>
+                Jadilah yang pertama membagikan ulasan dan foto hasil pemasangan karpet ini!
+              </p>
+              <Link href="/#kirim-testimoni" className="write-review-btn secondary">
+                <FiStar size={16} />
+                <span>Kirim Ulasan</span>
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 

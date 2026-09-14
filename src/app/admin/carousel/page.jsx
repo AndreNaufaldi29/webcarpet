@@ -69,6 +69,9 @@ export default function CarouselAdminPage() {
   const [showResetModal, setShowResetModal] = useState(false);
   const [selectedSlide, setSelectedSlide] = useState(null);
 
+  // Drag & drop state for modal upload
+  const [isDragging, setIsDragging] = useState(false);
+
   // Form slide state
   const [formData, setFormData] = useState({
     title: "",
@@ -91,13 +94,17 @@ export default function CarouselAdminPage() {
     setTimeout(() => setToastMessage(""), 3500);
   };
 
-  // Handle Single Image File Upload for Banner
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
+  // Process & Validate Image File
+  const processImageFile = (file) => {
     if (!file) return;
 
+    if (!file.type.startsWith("image/")) {
+      showToast("File yang dipilih harus berupa file gambar (JPG, PNG, WEBP).");
+      return;
+    }
+
     if (file.size > 15 * 1024 * 1024) {
-      alert("Ukuran file maksimal adalah 15MB.");
+      showToast("Ukuran file gambar maksimal adalah 15MB.");
       return;
     }
 
@@ -109,11 +116,25 @@ export default function CarouselAdminPage() {
           ...prev,
           image: dataUrl,
         }));
-        showToast("Foto banner berhasil dipilih!");
+        showToast("Foto banner berhasil diunggah!");
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  // Handle Single Image File Upload for Banner
+  const handleImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    processImageFile(file);
     e.target.value = "";
+  };
+
+  // Handle Drag & Drop File
+  const handleDropImage = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    processImageFile(file);
   };
 
   // 1. Fetch & Subscribe to Carousel Data from Database
@@ -190,6 +211,7 @@ export default function CarouselAdminPage() {
       order: slides.length + 1,
       status: "Aktif",
     });
+    setIsDragging(false);
     setShowAddModal(true);
   };
 
@@ -207,6 +229,7 @@ export default function CarouselAdminPage() {
       order: slide.order || 1,
       status: slide.status || "Aktif",
     });
+    setIsDragging(false);
     setShowEditModal(true);
   };
 
@@ -1102,8 +1125,9 @@ export default function CarouselAdminPage() {
                   <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span>Foto / Gambar Banner Hero *</span>
                     {formData.image && (
-                      <span style={{ fontSize: "11px", color: "#10b981", fontWeight: 700 }}>
-                        ✓ Foto Terpilih
+                      <span style={{ fontSize: "11px", color: "#10b981", fontWeight: 700, display: "flex", alignItems: "center", gap: "4px" }}>
+                        <FiCheckCircle size={12} />
+                        <span>Foto Terpilih</span>
                       </span>
                     )}
                   </label>
@@ -1116,10 +1140,10 @@ export default function CarouselAdminPage() {
                         className="admin-carousel-modal-preview-img"
                       />
                       <div className="admin-carousel-modal-preview-overlay">
-                        <span className="admin-carousel-modal-preview-title">
+                        <span className="admin-carousel-modal-preview-title" title={formData.title || "Preview Banner Hero"}>
                           {formData.title || "Preview Banner Hero"}
                         </span>
-                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                           <label
                             className="admin-btn-secondary"
                             style={{
@@ -1132,6 +1156,7 @@ export default function CarouselAdminPage() {
                               background: "rgba(10, 59, 37, 0.85)",
                               color: "#FCF7F0",
                               border: "1px solid #D8C2A4",
+                              borderRadius: "8px",
                             }}
                           >
                             <FiUpload size={13} />
@@ -1167,7 +1192,18 @@ export default function CarouselAdminPage() {
                       </div>
                     </div>
                   ) : (
-                    <label className="admin-carousel-dropzone">
+                    <label
+                      className={`admin-carousel-dropzone ${isDragging ? "is-dragging" : ""}`}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        setIsDragging(false);
+                      }}
+                      onDrop={handleDropImage}
+                    >
                       <input
                         type="file"
                         accept="image/*"
@@ -1179,10 +1215,10 @@ export default function CarouselAdminPage() {
                       </div>
                       <div>
                         <strong style={{ fontSize: "14px", display: "block", marginBottom: "4px" }}>
-                          Klik untuk Unggah Foto Banner Hero
+                          {isDragging ? "Lepaskan File Gambar Di Sini" : "Klik atau Tarik File Gambar ke Sini"}
                         </strong>
                         <span style={{ fontSize: "12px", color: "#5A6D63" }} className="admin-preset-hint">
-                          Format JPG, PNG, WEBP (Maksimal 15MB). Rekomendasi rasio lanskap 16:7 / 16:9
+                          Format JPG, PNG, WEBP (Maksimal 15MB) • Rekomendasi lanskap 16:9 / 16:7
                         </span>
                       </div>
                     </label>
@@ -1346,8 +1382,9 @@ export default function CarouselAdminPage() {
                   <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span>Foto / Gambar Banner Hero *</span>
                     {formData.image && (
-                      <span style={{ fontSize: "11px", color: "#10b981", fontWeight: 700 }}>
-                        ✓ Foto Terpasang
+                      <span style={{ fontSize: "11px", color: "#10b981", fontWeight: 700, display: "flex", alignItems: "center", gap: "4px" }}>
+                        <FiCheckCircle size={12} />
+                        <span>Foto Terpasang</span>
                       </span>
                     )}
                   </label>
@@ -1360,10 +1397,10 @@ export default function CarouselAdminPage() {
                         className="admin-carousel-modal-preview-img"
                       />
                       <div className="admin-carousel-modal-preview-overlay">
-                        <span className="admin-carousel-modal-preview-title">
+                        <span className="admin-carousel-modal-preview-title" title={formData.title || "Preview Banner Hero"}>
                           {formData.title || "Preview Banner Hero"}
                         </span>
-                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                           <label
                             className="admin-btn-secondary"
                             style={{
@@ -1376,6 +1413,7 @@ export default function CarouselAdminPage() {
                               background: "rgba(10, 59, 37, 0.85)",
                               color: "#FCF7F0",
                               border: "1px solid #D8C2A4",
+                              borderRadius: "8px",
                             }}
                           >
                             <FiUpload size={13} />
@@ -1411,7 +1449,18 @@ export default function CarouselAdminPage() {
                       </div>
                     </div>
                   ) : (
-                    <label className="admin-carousel-dropzone">
+                    <label
+                      className={`admin-carousel-dropzone ${isDragging ? "is-dragging" : ""}`}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                      }}
+                      onDragLeave={(e) => {
+                        e.preventDefault();
+                        setIsDragging(false);
+                      }}
+                      onDrop={handleDropImage}
+                    >
                       <input
                         type="file"
                         accept="image/*"
@@ -1423,10 +1472,10 @@ export default function CarouselAdminPage() {
                       </div>
                       <div>
                         <strong style={{ fontSize: "14px", display: "block", marginBottom: "4px" }}>
-                          Klik untuk Unggah Foto Banner Hero
+                          {isDragging ? "Lepaskan File Gambar Di Sini" : "Klik atau Tarik File Gambar ke Sini"}
                         </strong>
                         <span style={{ fontSize: "12px", color: "#5A6D63" }} className="admin-preset-hint">
-                          Format JPG, PNG, WEBP (Maksimal 15MB). Rekomendasi rasio lanskap 16:7 / 16:9
+                          Format JPG, PNG, WEBP (Maksimal 15MB) • Rekomendasi lanskap 16:9 / 16:7
                         </span>
                       </div>
                     </label>

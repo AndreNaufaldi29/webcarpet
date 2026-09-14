@@ -3,10 +3,10 @@
 export const DEFAULT_PRODUCTS = [
   {
     id: 1,
-    name: "Karpet Masjid Premium",
+    name: "Karpet Masjid Premium Grade A+",
     category: "Karpet Masjid",
-    rating: 5,
-    reviews: 24,
+    rating: 0,
+    reviews: 0,
     stock: 24,
     status: "Aktif",
     isFeatured: true,
@@ -28,10 +28,10 @@ export const DEFAULT_PRODUCTS = [
   },
   {
     id: 2,
-    name: "Karpet Hotel Luxury",
+    name: "Karpet Hotel Luxury Ballroom",
     category: "Karpet Hotel",
-    rating: 5,
-    reviews: 31,
+    rating: 0,
+    reviews: 0,
     stock: 15,
     status: "Aktif",
     isFeatured: true,
@@ -52,10 +52,10 @@ export const DEFAULT_PRODUCTS = [
   },
   {
     id: 3,
-    name: "Karpet Kantor Modern",
+    name: "Karpet Kantor Modern Acoustic",
     category: "Karpet Kantor",
-    rating: 5,
-    reviews: 18,
+    rating: 0,
+    reviews: 0,
     stock: 8,
     status: "Aktif",
     isFeatured: true,
@@ -76,10 +76,10 @@ export const DEFAULT_PRODUCTS = [
   },
   {
     id: 4,
-    name: "Karpet Rumah Elegan",
+    name: "Karpet Rumah Elegan Shaggy",
     category: "Karpet Rumah",
-    rating: 5,
-    reviews: 16,
+    rating: 0,
+    reviews: 0,
     stock: 12,
     status: "Aktif",
     isFeatured: true,
@@ -102,8 +102,8 @@ export const DEFAULT_PRODUCTS = [
     id: 5,
     name: "Karpet Custom Motif Eksklusif",
     category: "Karpet Custom",
-    rating: 5,
-    reviews: 12,
+    rating: 0,
+    reviews: 0,
     stock: 5,
     status: "Aktif",
     isFeatured: false,
@@ -213,6 +213,82 @@ export function saveProducts(products) {
   } catch (error) {
     console.error("Gagal menyimpan data produk:", error);
   }
+}
+
+/**
+ * Menghitung rating rata-rata dan total ulasan produk secara akurat langsung dari data testimonial
+ */
+export function calculateProductRatingFromTestimonials(product, testimonials = []) {
+  if (!product) return { rating: 0, reviews: 0, testimonials: [] };
+
+  const pName = (product.name || "").toLowerCase().trim();
+  const pCat = (product.category || "").toLowerCase().trim();
+
+  const activeTestimonials = (testimonials || []).filter((t) => {
+    if (t.status && t.status !== "Aktif") return false;
+    const tProd = (t.productName || "").toLowerCase().trim();
+    const tCat = (t.category || "").toLowerCase().trim();
+
+    if (tProd && (tProd === pName || pName.includes(tProd) || tProd.includes(pName))) {
+      return true;
+    }
+    if (!tProd && tCat && (tCat === pCat || pCat.includes(tCat) || tCat.includes(pCat))) {
+      return true;
+    }
+    return false;
+  });
+
+  const reviewsCount = activeTestimonials.length;
+  const avgRating = reviewsCount > 0
+    ? parseFloat(
+        (
+          activeTestimonials.reduce((acc, t) => acc + (Number(t.rating) || 5), 0) /
+          reviewsCount
+        ).toFixed(1)
+      )
+    : 0;
+
+  return {
+    rating: avgRating,
+    reviews: reviewsCount,
+    testimonials: activeTestimonials,
+  };
+}
+
+/**
+ * Memperbarui rating dan jumlah review produk secara realtime saat ada testimoni baru
+ */
+export function updateProductRatingAndReview(productNameOrCategory, newRating) {
+  if (typeof window === "undefined") return;
+  const current = getStoredProducts();
+  const searchKey = (productNameOrCategory || "").toLowerCase().trim();
+  if (!searchKey) return;
+
+  const updated = current.map((p) => {
+    const pName = (p.name || "").toLowerCase().trim();
+    const pCat = (p.category || "").toLowerCase().trim();
+    if (
+      pName === searchKey ||
+      pName.includes(searchKey) ||
+      searchKey.includes(pName) ||
+      pCat === searchKey
+    ) {
+      const currentReviews = Number(p.reviews) || 0;
+      const currentRating = Number(p.rating) || 0;
+      const newReviewsCount = currentReviews + 1;
+      const newAvgRating = parseFloat(
+        (((currentRating * currentReviews) + Number(newRating)) / newReviewsCount).toFixed(1)
+      );
+      return {
+        ...p,
+        rating: newAvgRating,
+        reviews: newReviewsCount,
+      };
+    }
+    return p;
+  });
+
+  saveProducts(updated);
 }
 
 /**

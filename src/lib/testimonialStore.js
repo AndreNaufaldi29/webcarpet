@@ -1,4 +1,5 @@
 // Store terpusat untuk Manajemen Testimonial Rumah Indah Carpet (Database Prisma + Local Storage + Event Synchronization)
+import { updateProductRatingAndReview } from "./productStore";
 
 export const DEFAULT_TESTIMONIALS = [
   {
@@ -183,6 +184,7 @@ export async function addTestimonial({
   name,
   role = "",
   category = "Karpet Masjid",
+  productName = "",
   city = "",
   review = "",
   rating = 5,
@@ -213,10 +215,16 @@ export async function addTestimonial({
           },
         ];
 
+  const trimmedRole = role.trim();
+  const finalRole = trimmedRole
+    ? trimmedRole
+    : (productName ? `Pengguna ${productName}` : "Pelanggan Rumah Indah Carpet");
+
   const payload = {
     name: name.trim(),
-    role: role.trim() || "Pelanggan Rumah Indah Carpet",
+    role: finalRole,
     category: category || "Karpet Masjid",
+    productName: productName.trim() || "",
     city: city.trim() || "Indonesia",
     text: review.trim(),
     rating: Number(rating) || 5,
@@ -239,6 +247,7 @@ export async function addTestimonial({
     if (result.success && result.data) {
       const updated = [result.data, ...current];
       saveTestimonials(updated);
+      updateProductRatingAndReview(productName || category, rating);
       return result.data;
     }
   } catch (err) {
@@ -248,6 +257,7 @@ export async function addTestimonial({
   const fallback = { id: Date.now(), ...payload };
   const updated = [fallback, ...current];
   saveTestimonials(updated);
+  updateProductRatingAndReview(productName || category, rating);
   return fallback;
 }
 

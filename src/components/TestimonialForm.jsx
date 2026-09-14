@@ -1,7 +1,17 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { addTestimonial } from "@/lib/testimonialStore";
+import {
+  getStoredCategories,
+  subscribeCategories,
+  syncCategoriesFromDatabase,
+} from "@/lib/categoryStore";
+import {
+  getStoredProducts,
+  subscribeProducts,
+  syncProductsFromDatabase,
+} from "@/lib/productStore";
 import {
   FiStar,
   FiSend,
@@ -17,6 +27,7 @@ import {
   FiTrash2,
   FiFilm,
   FiAlertCircle,
+  FiLayers,
 } from "react-icons/fi";
 
 export default function TestimonialForm() {
@@ -26,6 +37,8 @@ export default function TestimonialForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [categoriesList, setCategoriesList] = useState([]);
+  const [productsList, setProductsList] = useState([]);
 
   const fileInputRef = useRef(null);
 
@@ -33,9 +46,39 @@ export default function TestimonialForm() {
     name: "",
     role: "",
     category: "Karpet Masjid",
+    productName: "",
     city: "",
     review: "",
   });
+
+  useEffect(() => {
+    setCategoriesList(getStoredCategories());
+    syncCategoriesFromDatabase().then((cats) => {
+      if (Array.isArray(cats) && cats.length > 0) {
+        setCategoriesList(cats);
+      }
+    });
+
+    setProductsList(getStoredProducts());
+    syncProductsFromDatabase().then((prods) => {
+      if (Array.isArray(prods) && prods.length > 0) {
+        setProductsList(prods);
+      }
+    });
+
+    const unsubscribeCats = subscribeCategories((updated) => {
+      setCategoriesList(updated);
+    });
+
+    const unsubscribeProds = subscribeProducts((updated) => {
+      setProductsList(updated);
+    });
+
+    return () => {
+      unsubscribeCats();
+      unsubscribeProds();
+    };
+  }, []);
 
   // State untuk menyimpan foto & video yang diunggah
   const [uploadedMedia, setUploadedMedia] = useState([]);
@@ -55,6 +98,23 @@ export default function TestimonialForm() {
       [name]: value,
     }));
   };
+
+  const handleCategoryChange = (e) => {
+    const selectedCategory = e.target.value;
+    setFormData((prev) => ({
+      ...prev,
+      category: selectedCategory,
+      productName: "", // Reset agar user wajib memilih produk karpet dari kategori yang baru dipilih
+    }));
+  };
+
+  // Filter produk berdasarkan kategori yang sedang dipilih
+  const filteredProducts = productsList.filter((prod) => {
+    if (!formData.category) return true;
+    const catA = (prod.category || "").toLowerCase().trim();
+    const catB = (formData.category || "").toLowerCase().trim();
+    return catA === catB || catA.includes(catB) || catB.includes(catA);
+  });
 
   // Handler proses pembacaan file foto / video
   const processFiles = (files) => {
@@ -131,7 +191,22 @@ export default function TestimonialForm() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.review.trim()) return;
+    setUploadError("");
+
+    if (!formData.name.trim() || !formData.review.trim()) {
+      setUploadError("Nama lengkap dan ulasan wajib diisi.");
+      return;
+    }
+
+    if (!formData.category) {
+      setUploadError("Silakan pilih Kategori Karpet yang digunakan.");
+      return;
+    }
+
+    if (!formData.productName || !formData.productName.trim()) {
+      setUploadError(`Silakan pilih Produk Karpet untuk kategori "${formData.category}".`);
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -141,6 +216,7 @@ export default function TestimonialForm() {
         name: formData.name,
         role: formData.role,
         category: formData.category,
+        productName: formData.productName,
         city: formData.city,
         review: formData.review,
         rating: rating,
@@ -166,6 +242,7 @@ export default function TestimonialForm() {
       name: "",
       role: "",
       category: "Karpet Masjid",
+      productName: "",
       city: "",
       review: "",
     });
@@ -196,7 +273,8 @@ export default function TestimonialForm() {
               </div>
               <h3>Terima Kasih Banyak atas Ulasan Anda! 🎉</h3>
               <p>
-                Testimoni Anda dari <strong>{formData.name}</strong> ({rating} Bintang)
+                Testimoni Anda dari <strong>{formData.name}</strong> untuk produk{" "}
+                <strong>{formData.productName || formData.category}</strong> ({rating} Bintang)
                 {uploadedMedia.length > 0
                   ? ` beserta ${uploadedMedia.length} foto/video dokumentasi`
                   : ""}{" "}
@@ -242,7 +320,7 @@ export default function TestimonialForm() {
                 </div>
               </div>
 
-              {/* INPUT FIELDS */}
+              {/* INPUT FIELDS ROW 1 */}
               <div className="form-grid-2col">
                 <div className="form-input-field">
                   <label htmlFor="name">
@@ -280,26 +358,66 @@ export default function TestimonialForm() {
                 </div>
               </div>
 
+              {/* INPUT FIELDS ROW 2: KATEGORI & PILIHAN PRODUK KARPET */}
               <div className="form-grid-2col">
                 <div className="form-input-field">
                   <label htmlFor="category">
-                    Kategori Karpet yang Digunakan
+                    Kategori Karpet yang Digunakan <span className="req">*</span>
                   </label>
                   <select
                     id="category"
                     name="category"
+                    required
                     value={formData.category}
-                    onChange={handleChange}
+                    onChange={handleCategoryChange}
                   >
-                    <option value="Karpet Masjid">Karpet Masjid & Musholla</option>
-                    <option value="Karpet Hotel">Karpet Hotel & Ballroom</option>
-                    <option value="Karpet Kantor">Karpet Kantor & Komersial</option>
-                    <option value="Karpet Rumah">Karpet Rumah & Residensial</option>
-                    <option value="Karpet Custom">Karpet Motif Custom</option>
-                    <option value="Aksesoris">Aksesoris & Lainnya</option>
+                    <option value="">-- Pilih Kategori Karpet --</option>
+                    {formData.category && !categoriesList.some((c) => c.name === formData.category) && (
+                      <option value={formData.category}>{formData.category}</option>
+                    )}
+                    {categoriesList.map((cat) => (
+                      <option key={cat.id || cat.name} value={cat.name}>
+                        {cat.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
+                <div className="form-input-field">
+                  <label htmlFor="productName">
+                    Pilih Produk Karpet ({formData.category || "Karpet"}) <span className="req">*</span>
+                  </label>
+                  <div className="input-with-icon">
+                    <FiLayers className="field-icon" />
+                    <select
+                      id="productName"
+                      name="productName"
+                      required
+                      value={formData.productName}
+                      onChange={handleChange}
+                    >
+                      <option value="">
+                        {formData.category
+                          ? `-- Pilih Produk ${formData.category} --`
+                          : "-- Pilih Kategori Terlebih Dahulu --"}
+                      </option>
+                      {filteredProducts.map((prod) => (
+                        <option key={prod.id || prod.name} value={prod.name}>
+                          {prod.name}
+                        </option>
+                      ))}
+                      {formData.category && filteredProducts.length === 0 && (
+                        <option value={`Karpet ${formData.category} Custom`}>
+                          Karpet {formData.category} (Custom / Umum)
+                        </option>
+                      )}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* INPUT FIELDS ROW 3: KOTA / LOKASI & STATUS PILIHAN */}
+              <div className="form-grid-2col">
                 <div className="form-input-field">
                   <label htmlFor="city">
                     Kota / Lokasi Pemasangan
@@ -315,6 +433,51 @@ export default function TestimonialForm() {
                       onChange={handleChange}
                     />
                   </div>
+                </div>
+
+                <div className="form-input-field" style={{ justifyContent: "flex-end" }}>
+                  {formData.productName ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "13px 16px",
+                        background: "rgba(10, 59, 37, 0.08)",
+                        borderRadius: "12px",
+                        border: "1px dashed #2A6151",
+                        fontSize: "0.86rem",
+                        color: "#0A3B25",
+                        fontWeight: "600",
+                        minHeight: "50px",
+                        boxSizing: "border-box",
+                      }}
+                    >
+                      <FiCheckCircle style={{ color: "#2A6151", flexShrink: 0, fontSize: "17px" }} />
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        Produk Dipilih: <strong>{formData.productName}</strong>
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "13px 16px",
+                        background: "rgba(196, 154, 108, 0.1)",
+                        borderRadius: "12px",
+                        border: "1px dashed #C49A6C",
+                        fontSize: "0.83rem",
+                        color: "#855a29",
+                        minHeight: "50px",
+                        boxSizing: "border-box",
+                      }}
+                    >
+                      <FiAlertCircle style={{ color: "#C49A6C", flexShrink: 0, fontSize: "16px" }} />
+                      <span>Silakan pilih produk karpet {formData.category ? `kategori ${formData.category}` : ""}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
