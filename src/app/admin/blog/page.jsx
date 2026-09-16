@@ -531,7 +531,7 @@ export default function AdminBlogPage() {
                 onChange={(e) => setCategoryFilter(e.target.value)}
               >
                 <option value="Semua">Semua Kategori</option>
-                {BLOG_CATEGORIES.filter((c) => c !== "Semua").map((cat) => (
+                {Array.from(new Set(articles.map((c) => c.category).filter(Boolean))).map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
@@ -770,7 +770,19 @@ export default function AdminBlogPage() {
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     />
                     <datalist id="blog-categories-add">
-                      {BLOG_CATEGORIES.filter((c) => c !== "Semua").map((cat) => (
+                      {Array.from(
+                        new Set([
+                          ...articles.map((c) => c.category).filter(Boolean),
+                          "Karpet Masjid",
+                          "Karpet Hotel",
+                          "Karpet Kantor",
+                          "Karpet Rumah",
+                          "Karpet Custom",
+                          "Tips Perawatan",
+                          "Inspirasi Desain",
+                          "Tips & Panduan",
+                        ])
+                      ).map((cat) => (
                         <option key={cat} value={cat} />
                       ))}
                     </datalist>
@@ -1176,7 +1188,19 @@ export default function AdminBlogPage() {
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     />
                     <datalist id="blog-categories-edit">
-                      {BLOG_CATEGORIES.filter((c) => c !== "Semua").map((cat) => (
+                      {Array.from(
+                        new Set([
+                          ...articles.map((c) => c.category).filter(Boolean),
+                          "Karpet Masjid",
+                          "Karpet Hotel",
+                          "Karpet Kantor",
+                          "Karpet Rumah",
+                          "Karpet Custom",
+                          "Tips Perawatan",
+                          "Inspirasi Desain",
+                          "Tips & Panduan",
+                        ])
+                      ).map((cat) => (
                         <option key={cat} value={cat} />
                       ))}
                     </datalist>

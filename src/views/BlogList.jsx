@@ -6,7 +6,7 @@ import {
   getStoredArticles,
   subscribeArticles,
   syncArticlesFromDatabase,
-  BLOG_CATEGORIES,
+  getDynamicBlogCategories,
 } from "@/lib/blogStore";
 import {
   FiSearch,
@@ -20,18 +20,26 @@ import {
 } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 
-export default function BlogList() {
-  const [articles, setArticles] = useState([]);
+export default function BlogList({ initialArticles = [] }) {
+  const [articles, setArticles] = useState(
+    Array.isArray(initialArticles) && initialArticles.length > 0
+      ? initialArticles
+      : getStoredArticles()
+  );
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [searchQuery, setSearchQuery] = useState("");
 
+  const categories = getDynamicBlogCategories(articles);
+
   useEffect(() => {
-    // 1. Initial local state
-    setArticles(getStoredArticles());
+    // 1. If no server-side articles provided, load from store
+    if (!initialArticles || initialArticles.length === 0) {
+      setArticles(getStoredArticles());
+    }
 
     // 2. Fetch fresh data from PostgreSQL database
     syncArticlesFromDatabase().then((dbArticles) => {
-      if (Array.isArray(dbArticles) && dbArticles.length > 0) {
+      if (Array.isArray(dbArticles)) {
         setArticles(dbArticles);
       }
     });
@@ -44,7 +52,7 @@ export default function BlogList() {
     // 4. Re-sync whenever user returns to the tab
     const handleFocus = () => {
       syncArticlesFromDatabase().then((fresh) => {
-        if (Array.isArray(fresh) && fresh.length > 0) {
+        if (Array.isArray(fresh)) {
           setArticles(fresh);
         }
       });
@@ -60,17 +68,29 @@ export default function BlogList() {
     };
   }, []);
 
+  // Jika kategori yang dipilih sudah tidak ada di database/artikel aktif, reset ke "Semua"
+  useEffect(() => {
+    if (
+      selectedCategory !== "Semua" &&
+      categories.length > 0 &&
+      !categories.includes(selectedCategory)
+    ) {
+      setSelectedCategory("Semua");
+    }
+  }, [categories, selectedCategory]);
+
   // Filter & Search Logic
   const filteredArticles = articles.filter((art) => {
-    // Hide drafts from user-facing view unless published
-    if (art.status === "Draf") return false;
+    // Sembunyikan draf atau artikel yang belum dipublikasikan
+    if (art.status === "Draf" || art.status === "Arsip") return false;
 
     const matchCategory =
-      selectedCategory === "Semua" || art.category === selectedCategory;
+      selectedCategory === "Semua" ||
+      art.category?.trim().toLowerCase() === selectedCategory.trim().toLowerCase();
     const matchSearch =
       searchQuery.trim() === "" ||
-      art.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      art.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      art.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      art.excerpt?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (Array.isArray(art.tags) &&
         art.tags.some((t) =>
           t.toLowerCase().includes(searchQuery.toLowerCase())
@@ -128,21 +148,23 @@ export default function BlogList() {
               )}
             </div>
 
-            {/* CATEGORY FILTER TABS */}
-            <div className="blog-category-tabs">
-              {BLOG_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`blog-cat-btn ${
-                    selectedCategory === cat ? "active" : ""
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
+            {/* CATEGORY FILTER TABS (Hanya muncul jika kategori ada di database) */}
+            {categories.length > 1 && (
+              <div className="blog-category-tabs">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`blog-cat-btn ${
+                      selectedCategory === cat ? "active" : ""
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>

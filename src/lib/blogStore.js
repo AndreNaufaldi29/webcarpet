@@ -4,18 +4,44 @@ import { ARTICLES, BLOG_CATEGORIES } from "./blogData";
 
 const STORAGE_KEY = "abcarpet_blog_articles_v1";
 
+export function getDynamicBlogCategories(articles = []) {
+  if (!Array.isArray(articles) || articles.length === 0) {
+    return [];
+  }
+
+  // Hanya ambil kategori dari artikel yang berstatus 'Dipublikasikan' (bukan draf)
+  const published = articles.filter(
+    (a) => a && a.status !== "Draf" && a.status !== "Arsip"
+  );
+
+  if (published.length === 0) {
+    return [];
+  }
+
+  const categorySet = new Set();
+  published.forEach((art) => {
+    if (art && art.category && typeof art.category === "string" && art.category.trim()) {
+      categorySet.add(art.category.trim());
+    }
+  });
+
+  if (categorySet.size === 0) {
+    return [];
+  }
+
+  return ["Semua", ...Array.from(categorySet)];
+}
+
 export function getStoredArticles() {
   if (typeof window === "undefined") return ARTICLES;
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(ARTICLES));
-      return ARTICLES;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
     }
     return ARTICLES;
   } catch (e) {
@@ -135,7 +161,7 @@ export async function syncArticlesFromDatabase() {
   try {
     const res = await fetch(`/api/articles?t=${Date.now()}`);
     const json = await res.json();
-    if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+    if (json.success && Array.isArray(json.data)) {
       saveArticles(json.data);
       return json.data;
     }

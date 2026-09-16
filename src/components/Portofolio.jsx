@@ -115,7 +115,7 @@ function Portofolio() {
 
             return (
               <div
-                key={project.id || idx}
+                key={`${selectedFilter}-${project.id || idx}`}
                 className="portfolio-card"
                 style={{ animationDelay: `${idx * 0.08}s` }}
               >
@@ -188,11 +188,20 @@ function Portofolio() {
             style={{
               gridColumn: "1 / -1",
               textAlign: "center",
-              padding: "40px 20px",
+              padding: "60px 20px",
               color: "#94a3b8",
             }}
           >
-            <p>Belum ada proyek pada kategori ini.</p>
+            <p style={{ fontSize: "1.05rem", marginBottom: "12px" }}>
+              Belum ada proyek pada kategori <strong>{selectedFilter}</strong>.
+            </p>
+            <button
+              type="button"
+              className="portfolio-filter-btn"
+              onClick={() => setSelectedFilter("Semua")}
+            >
+              Tampilkan Semua Proyek
+            </button>
           </div>
         )}
       </div>

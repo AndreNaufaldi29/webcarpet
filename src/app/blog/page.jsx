@@ -1,7 +1,8 @@
 import BlogList from "@/views/BlogList";
+import prisma from "@/lib/prisma";
 import { ARTICLES } from "@/lib/blogData";
 
-export const revalidate = 180;
+export const revalidate = 60;
 
 export const metadata = {
   title: "Blog & Panduan Karpet Masjid, Hotel & Kantor | Rumah Indah Carpet",
@@ -49,7 +50,23 @@ export const metadata = {
   },
 };
 
-export default function BlogPage() {
+export default async function BlogPage() {
+  let articles = [];
+  try {
+    const dbArticles = await prisma.article.findMany({
+      orderBy: { id: "desc" },
+    });
+    if (Array.isArray(dbArticles)) {
+      const published = dbArticles.filter(
+        (a) => a && a.status !== "Draf" && a.status !== "Arsip"
+      );
+      articles = JSON.parse(JSON.stringify(published));
+    }
+  } catch (e) {
+    console.error("Server fetch articles error:", e);
+    articles = [];
+  }
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Blog",
@@ -65,17 +82,13 @@ export default function BlogPage() {
         url: "https://webcarpet-p2id.vercel.app/logo.png",
       },
     },
-    blogPost: ARTICLES.map((art) => ({
+    blogPost: articles.map((art) => ({
       "@type": "BlogPosting",
       headline: art.title,
       description: art.excerpt,
       url: `https://webcarpet-p2id.vercel.app/blog/${art.slug}`,
-      datePublished: art.updatedAt || "2026-02-28T09:00:00.000Z",
+      datePublished: art.updatedAt || art.publishedAt || "2026-02-28T09:00:00.000Z",
       image: art.image,
-      author: {
-        "@type": "Person",
-        name: art.author?.name,
-      },
     })),
   };
 
@@ -85,7 +98,7 @@ export default function BlogPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <BlogList />
+      <BlogList initialArticles={articles} />
     </>
   );
 }

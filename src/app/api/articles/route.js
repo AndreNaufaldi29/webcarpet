@@ -35,53 +35,19 @@ export async function GET(request) {
     }
 
     let articles = [];
+    let dbSuccess = false;
     try {
       articles = await prisma.article.findMany({
         where,
         orderBy: { id: "desc" },
       });
-
-      // If database table is empty, auto-seed default articles to PostgreSQL
-      if (articles.length === 0 && (!category || category === "Semua") && !search && (!status || status === "Semua")) {
-        for (const item of ARTICLES) {
-          try {
-            await prisma.article.create({
-              data: {
-                slug: item.slug,
-                title: item.title,
-                category: item.category,
-                excerpt: item.excerpt,
-                content: item.content,
-                image: item.image,
-                readTime: item.readTime,
-                publishedAt: item.publishedAt,
-                views: item.views || 350,
-                tags: item.tags || [],
-                status: "Dipublikasikan",
-                metaTitle: `${item.title} | Rumah Indah Carpet`,
-                metaDescription: item.excerpt,
-                metaKeywords: item.tags?.join(", ") || "",
-                canonicalUrl: `https://webcarpet-p2id.vercel.app/blog/${item.slug}`,
-                ogImage: item.image,
-                robotsIndex: "index, follow",
-              },
-            });
-          } catch (e) {
-            // Ignore duplicate if already created
-          }
-        }
-
-        articles = await prisma.article.findMany({
-          where,
-          orderBy: { id: "desc" },
-        });
-      }
+      dbSuccess = true;
     } catch (dbErr) {
       console.warn("Prisma articles table query warning, using fallback:", dbErr.message);
     }
 
-    if (!Array.isArray(articles) || articles.length === 0) {
-      // Fallback to in-memory ARTICLES
+    if (!dbSuccess) {
+      // Fallback to in-memory ARTICLES only when database is unreachable
       let filtered = [...ARTICLES];
       if (category && category !== "Semua") {
         filtered = filtered.filter((a) => a.category === category);
@@ -99,7 +65,7 @@ export async function GET(request) {
         { success: true, data: filtered, isFallback: true },
         {
           headers: {
-            "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+            "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
           },
         }
       );
@@ -109,7 +75,7 @@ export async function GET(request) {
       { success: true, data: articles },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );

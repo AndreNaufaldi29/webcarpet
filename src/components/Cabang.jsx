@@ -12,8 +12,6 @@ import {
   FiMapPin,
   FiPhone,
   FiNavigation,
-  FiCheckCircle,
-  FiAward,
   FiSearch,
   FiX,
   FiClock,
@@ -22,7 +20,7 @@ import {
   FiMap,
   FiCalendar,
 } from "react-icons/fi";
-import { FaWhatsapp, FaStore } from "react-icons/fa";
+import { FaWhatsapp } from "react-icons/fa";
 
 function Cabang() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -147,39 +145,6 @@ function Cabang() {
         <p>
           Kunjungi kantor pusat, workshop, dan showroom display kami di berbagai kota strategis Jawa Timur untuk melihat langsung ratusan sampel karpet premium & konsultasi gratis.
         </p>
-      </div>
-
-      {/* STATISTIK CARDS */}
-      <div className="branch-stats">
-        <div className="stat-card">
-          <div className="stat-card-icon blue">
-            <FaStore />
-          </div>
-          <div className="stat-card-info">
-            <h3>{activeBranches.length}+</h3>
-            <span>Showroom & Cabang</span>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-card-icon green">
-            <FiCheckCircle />
-          </div>
-          <div className="stat-card-info">
-            <h3>500+</h3>
-            <span>Proyek Selesai</span>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-card-icon orange">
-            <FiAward />
-          </div>
-          <div className="stat-card-info">
-            <h3>100%</h3>
-            <span>Garansi Pemasangan</span>
-          </div>
-        </div>
       </div>
 
       {/* FLEXIBLE FILTER & SEARCH TOOLBAR */}

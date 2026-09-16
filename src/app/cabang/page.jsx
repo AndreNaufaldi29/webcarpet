@@ -2,7 +2,7 @@ import Cabang from "../../components/Cabang";
 import prisma from "@/lib/prisma";
 import { DEFAULT_SETTINGS } from "@/lib/settingsStore";
 
-export const revalidate = 180;
+export const revalidate = 60;
 
 export async function generateMetadata() {
   let settings = DEFAULT_SETTINGS;
