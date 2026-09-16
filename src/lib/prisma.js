@@ -9,10 +9,15 @@ function getPgPool() {
     return globalForPrisma.__pgPool;
   }
 
-  const connectionString =
+  let connectionString =
     process.env.DATABASE_URL ||
     process.env.DATABASE_POSTGRES_URL ||
     "postgresql://postgres:123@localhost:5432/abcarpet?schema=public";
+
+  // Normalisasi sslmode agar tidak memicu Security Warning di log Vercel / node-postgres
+  if (connectionString.includes("sslmode=require")) {
+    connectionString = connectionString.replace("sslmode=require", "sslmode=verify-full");
+  }
 
   const pool = new Pool({
     connectionString,
