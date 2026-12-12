@@ -7,23 +7,11 @@ export default function ScrollReveal() {
   const pathname = usePathname();
 
   useEffect(() => {
-    const rafId = requestAnimationFrame(() => {
-      const observerCallback = (entries, observer) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("revealed");
-            observer.unobserve(entry.target);
-          }
-        });
-      };
+    let observer = null;
+    let cancelled = false;
 
-      const observerOptions = {
-        root: null,
-        rootMargin: "0px 0px -40px 0px",
-        threshold: 0.08,
-      };
-
-      const observer = new IntersectionObserver(observerCallback, observerOptions);
+    const initReveal = () => {
+      if (cancelled || typeof IntersectionObserver === "undefined") return;
 
       const targetSelectors = [
         ".reveal-on-scroll",
@@ -46,19 +34,57 @@ export default function ScrollReveal() {
         ".portfolio-detail-grid",
       ];
 
-      const elements = document.querySelectorAll(targetSelectors.join(", "));
+      const elements = Array.from(
+        document.querySelectorAll(targetSelectors.join(", "))
+      );
+      if (elements.length === 0) return;
 
-      elements.forEach((el, index) => {
-        el.classList.add("reveal-init");
-        if (!el.style.getPropertyValue("--stagger-delay")) {
-          const staggerIndex = index % 6;
-          el.style.setProperty("--stagger-delay", `${staggerIndex * 0.08}s`);
+      // Batch DOM reads first to prevent layout thrashing & skip above-the-fold elements
+      const viewportHeight = window.innerHeight || 900;
+      const belowFoldElements = elements.filter(
+        (el) => el.getBoundingClientRect().top >= viewportHeight * 0.95
+      );
+
+      if (belowFoldElements.length === 0) return;
+
+      observer = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("revealed");
+              obs.unobserve(entry.target);
+            }
+          });
+        },
+        {
+          root: null,
+          rootMargin: "0px 0px -40px 0px",
+          threshold: 0.08,
         }
+      );
+
+      // Batch DOM writes after all reads are complete
+      belowFoldElements.forEach((el, index) => {
+        el.classList.add("reveal-init");
+        el.style.setProperty("--stagger-delay", `${(index % 6) * 0.08}s`);
         observer.observe(el);
       });
-    });
+    };
 
-    return () => cancelAnimationFrame(rafId);
+    const scheduleId =
+      typeof window.requestIdleCallback === "function"
+        ? window.requestIdleCallback(initReveal, { timeout: 600 })
+        : window.setTimeout(initReveal, 120);
+
+    return () => {
+      cancelled = true;
+      if (typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(scheduleId);
+      } else {
+        window.clearTimeout(scheduleId);
+      }
+      if (observer) observer.disconnect();
+    };
   }, [pathname]);
 
   return null;

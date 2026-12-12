@@ -1,12 +1,20 @@
+import dynamic from "next/dynamic";
 import HeroSearch from "../components/HeroSearch";
 import Category from "../components/Category";
 import FeaturedCollection from "../components/FeaturedCollection";
 import LatestArrival from "../components/LatestArrival";
-import Testimonial from "../components/Testimonial";
-import TestimonialForm from "../components/TestimonialForm";
+import LazyTestimonialForm from "../components/LazyTestimonialForm";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import prisma from "@/lib/prisma";
 import { DEFAULT_SETTINGS } from "@/lib/settingsStore";
+import { DEFAULT_SLIDES, DEFAULT_CAROUSEL_SETTINGS } from "@/lib/carouselStore";
+import { DEFAULT_CATEGORIES } from "@/lib/categoryStore";
+import { DEFAULT_PRODUCTS } from "@/lib/productStore";
+import { DEFAULT_TESTIMONIALS } from "@/lib/testimonialStore";
+
+const Testimonial = dynamic(() => import("../components/Testimonial"), {
+  ssr: true,
+});
 
 export const revalidate = 180;
 
@@ -73,16 +81,108 @@ export async function generateMetadata() {
   };
 }
 
-export default function HomePage() {
+async function getHomeInitialData() {
+  let slides = DEFAULT_SLIDES;
+  let carouselSettings = DEFAULT_CAROUSEL_SETTINGS;
+  let categories = DEFAULT_CATEGORIES;
+  let products = DEFAULT_PRODUCTS;
+  let testimonials = DEFAULT_TESTIMONIALS;
+
+  try {
+    const [dbSlides, dbCategories, dbProducts, dbTestimonials, dbSetting] =
+      await Promise.all([
+        prisma.heroSlide
+          .findMany({
+            where: { status: { not: "Nonaktif" } },
+            orderBy: [{ order: "asc" }, { id: "asc" }],
+          })
+          .catch(() => null),
+        prisma.category
+          .findMany({
+            where: { status: { not: "Nonaktif" } },
+            orderBy: { id: "asc" },
+          })
+          .catch(() => null),
+        prisma.product
+          .findMany({
+            where: { status: { not: "Nonaktif" } },
+            orderBy: { id: "asc" },
+          })
+          .catch(() => null),
+        prisma.testimonial
+          .findMany({
+            where: { status: "Aktif" },
+            orderBy: { id: "desc" },
+          })
+          .catch(() => null),
+        prisma.setting
+          .findUnique({
+            where: { id: 1 },
+            select: { carouselAutoplay: true, carouselInterval: true },
+          })
+          .catch(() => null),
+      ]);
+
+    if (Array.isArray(dbSlides) && dbSlides.length > 0) {
+      slides = dbSlides.map(({ createdAt, updatedAt, ...rest }) => rest);
+    }
+
+    if (dbSetting) {
+      carouselSettings = {
+        ...DEFAULT_CAROUSEL_SETTINGS,
+        autoplay: dbSetting.carouselAutoplay ?? true,
+        interval: dbSetting.carouselInterval ?? 6500,
+      };
+    }
+
+    if (Array.isArray(dbCategories) && dbCategories.length > 0) {
+      categories = dbCategories.map(({ createdAt, updatedAt, ...rest }) => ({
+        ...rest,
+        products: rest.productsCount ?? 0,
+      }));
+    }
+
+    if (Array.isArray(dbProducts) && dbProducts.length > 0) {
+      products = dbProducts.map(({ createdAt, updatedAt, ...rest }) => rest);
+    }
+
+    if (Array.isArray(dbTestimonials) && dbTestimonials.length > 0) {
+      testimonials = dbTestimonials.map(({ createdAt, updatedAt, ...rest }) => rest);
+    }
+  } catch (e) {
+    // Gunakan fallback data default jika database sedang offline saat build
+  }
+
+  return { slides, carouselSettings, categories, products, testimonials };
+}
+
+export default async function HomePage() {
+  const { slides, carouselSettings, categories, products, testimonials } =
+    await getHomeInitialData();
+
   return (
     <>
       <SpeedInsights />
-      <HeroSearch />
-      <Category />
-      <FeaturedCollection />
-      <LatestArrival />
-      <Testimonial />
-      <TestimonialForm />
+      <HeroSearch
+        initialSlides={slides}
+        initialCarouselSettings={carouselSettings}
+        initialCategories={categories}
+        initialProducts={products}
+      />
+      <Category initialCategories={categories} />
+      <FeaturedCollection
+        initialProducts={products}
+        initialTestimonials={testimonials}
+      />
+      <LatestArrival
+        initialProducts={products}
+        initialTestimonials={testimonials}
+      />
+      <Testimonial initialTestimonials={testimonials} />
+      <LazyTestimonialForm
+        initialCategories={categories}
+        initialProducts={products}
+      />
     </>
   );
 }

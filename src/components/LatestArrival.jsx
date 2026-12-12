@@ -21,29 +21,36 @@ import {
   syncTestimonialsFromDatabase,
 } from "@/lib/testimonialStore";
 
-function LatestArrival() {
-  const [products, setProducts] = useState(DEFAULT_PRODUCTS);
-  const [testimonials, setTestimonials] = useState([]);
+function LatestArrival({ initialProducts, initialTestimonials }) {
+  const hasServerProducts = Array.isArray(initialProducts) && initialProducts.length > 0;
+  const hasServerTestimonials = Array.isArray(initialTestimonials);
+  const [products, setProducts] = useState(
+    hasServerProducts ? initialProducts : DEFAULT_PRODUCTS
+  );
+  const [testimonials, setTestimonials] = useState(
+    hasServerTestimonials ? initialTestimonials : []
+  );
 
   useEffect(() => {
-    // 1. Initial cached products & testimonials
-    setProducts(getStoredProducts());
-    setTestimonials(getStoredTestimonials());
+    if (!hasServerProducts) {
+      setProducts(getStoredProducts());
+      syncProductsFromDatabase().then((dbProducts) => {
+        if (Array.isArray(dbProducts) && dbProducts.length > 0) {
+          setProducts(dbProducts);
+        }
+      });
+    }
 
-    // 2. Fetch fresh from Prisma PostgreSQL Database
-    syncProductsFromDatabase().then((dbProducts) => {
-      if (Array.isArray(dbProducts) && dbProducts.length > 0) {
-        setProducts(dbProducts);
-      }
-    });
+    if (!hasServerTestimonials) {
+      setTestimonials(getStoredTestimonials());
+      syncTestimonialsFromDatabase().then((dbTestimonials) => {
+        if (Array.isArray(dbTestimonials) && dbTestimonials.length > 0) {
+          setTestimonials(dbTestimonials);
+        }
+      });
+    }
 
-    syncTestimonialsFromDatabase().then((dbTestimonials) => {
-      if (Array.isArray(dbTestimonials) && dbTestimonials.length > 0) {
-        setTestimonials(dbTestimonials);
-      }
-    });
-
-    // 3. Realtime subscriptions
+    // Realtime subscriptions
     const unsubscribeProducts = subscribeProducts((updated) => {
       setProducts(updated);
     });
@@ -56,7 +63,7 @@ function LatestArrival() {
       unsubscribeProducts();
       unsubscribeTestimonials();
     };
-  }, []);
+  }, [hasServerProducts, hasServerTestimonials]);
 
   // Filter products: prioritized by isNew === true, fallback to latest active products
   const activeProducts = products.filter((p) => p.status !== "Nonaktif");
@@ -64,7 +71,13 @@ function LatestArrival() {
   const displayProducts = newArrivalsOnly.length > 0 ? newArrivalsOnly : activeProducts.slice(0, 3);
 
   return (
-    <section className="arrival-section">
+    <section
+      className="arrival-section"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 720px",
+      }}
+    >
       <div className="arrival-header">
         <span className="section-badge animate-badge-pop">
           <span>PRODUK TERBARU</span>

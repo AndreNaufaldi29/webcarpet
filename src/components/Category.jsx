@@ -28,6 +28,7 @@ import {
   subscribeCategories,
   syncCategoriesFromDatabase,
   getCategoryColor,
+  DEFAULT_CATEGORIES,
 } from "@/lib/categoryStore";
 
 function getIconForCategory(cat) {
@@ -64,26 +65,31 @@ function getIconForCategory(cat) {
   return <FiGrid />;
 }
 
-function Category() {
-  const [categories, setCategories] = useState([]);
+function Category({ initialCategories }) {
+  const hasServerData = Array.isArray(initialCategories) && initialCategories.length > 0;
+  const [categories, setCategories] = useState(() =>
+    (hasServerData ? initialCategories : DEFAULT_CATEGORIES).filter(
+      (c) => c.status !== "Nonaktif"
+    )
+  );
 
   useEffect(() => {
-    // 1. Initial cached categories
-    setCategories(getStoredCategories().filter((c) => c.status !== "Nonaktif"));
+    if (!hasServerData) {
+      setCategories(getStoredCategories().filter((c) => c.status !== "Nonaktif"));
 
-    // 2. Fetch fresh categories from Prisma PostgreSQL database
-    syncCategoriesFromDatabase().then((data) => {
-      if (Array.isArray(data) && data.length > 0) {
-        setCategories(data.filter((c) => c.status !== "Nonaktif"));
-      }
-    });
+      syncCategoriesFromDatabase().then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data.filter((c) => c.status !== "Nonaktif"));
+        }
+      });
+    }
 
-    // 3. Realtime subscription
+    // Realtime subscription untuk pembaruan dari panel admin
     const unsubscribe = subscribeCategories((updated) => {
       setCategories(updated.filter((c) => c.status !== "Nonaktif"));
     });
     return () => unsubscribe();
-  }, []);
+  }, [hasServerData]);
 
   return (
     <section className="category-section" id="kategori">

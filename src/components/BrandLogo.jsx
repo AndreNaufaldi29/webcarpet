@@ -9,6 +9,7 @@ export default function BrandLogo({
   className = "",
   size = "md", // 'sm' | 'md' | 'lg' | 'xl'
   showText = true,
+  priority = false,
 }) {
   const sizeMap = {
     sm: { height: 36, width: 36 },
@@ -36,7 +37,7 @@ export default function BrandLogo({
           alt="Rumah Indah Carpet Logo"
           width={width}
           height={height}
-          priority
+          priority={priority}
           className="brand-logo-img"
           style={{
             width: `${width}px`,
@@ -76,7 +77,7 @@ export default function BrandLogo({
           alt="Rumah Indah Carpet Logo"
           width={width}
           height={height}
-          priority
+          priority={priority}
           className="brand-logo-img"
           style={{
             width: `${width}px`,

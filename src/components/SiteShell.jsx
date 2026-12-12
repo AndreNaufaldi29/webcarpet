@@ -2,14 +2,16 @@
 
 import { useEffect, Suspense } from "react";
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 
 import Navbar from "./Navbar";
 import Footer from "./footer";
-import PageLoader from "./PageLoader";
 import ScrollReveal from "./ScrollReveal";
 import SEOManager from "./SEOManager";
 import PromoBanner from "./PromoBanner";
 import FloatingWhatsApp from "./FloatingWhatsApp";
+
+const PageLoader = dynamic(() => import("./PageLoader"), { ssr: false });
 
 export default function SiteShell({ children }) {
   const pathname = usePathname();

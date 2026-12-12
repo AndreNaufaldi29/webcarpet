@@ -42,37 +42,68 @@ const DEFAULT_CATEGORY_NAMES = [
   "Aksesoris",
 ];
 
-function HeroSearch() {
+function HeroSearch({
+  initialSlides,
+  initialCarouselSettings,
+  initialCategories,
+  initialProducts,
+} = {}) {
+  const hasServerSlides = Array.isArray(initialSlides) && initialSlides.length > 0;
+  const hasServerSettings = Boolean(initialCarouselSettings);
+  const hasServerCategories = Array.isArray(initialCategories) && initialCategories.length > 0;
+  const hasServerProducts = Array.isArray(initialProducts) && initialProducts.length > 0;
+
   const router = useRouter();
   const searchContainerRef = useRef(null);
   const inputRef = useRef(null);
 
   const [current, setCurrent] = useState(0);
-  const [slides, setSlides] = useState(DEFAULT_SLIDES);
-  const [carouselSettings, setCarouselSettings] = useState(DEFAULT_CAROUSEL_SETTINGS);
-  const [categories, setCategories] = useState(DEFAULT_CATEGORY_NAMES);
-  const [products, setProducts] = useState([]);
+  const [slides, setSlides] = useState(() =>
+    hasServerSlides
+      ? initialSlides.filter((s) => s.status !== "Nonaktif")
+      : DEFAULT_SLIDES
+  );
+  const [carouselSettings, setCarouselSettings] = useState(
+    hasServerSettings ? initialCarouselSettings : DEFAULT_CAROUSEL_SETTINGS
+  );
+  const [categories, setCategories] = useState(() =>
+    hasServerCategories
+      ? [
+          "Semua",
+          ...initialCategories
+            .filter((c) => c.status !== "Nonaktif")
+            .map((c) => c.name),
+        ]
+      : DEFAULT_CATEGORY_NAMES
+  );
+  const [products, setProducts] = useState(() =>
+    hasServerProducts
+      ? initialProducts.filter((p) => p.status !== "Nonaktif")
+      : []
+  );
   const [activeCategory, setActiveCategory] = useState("Semua");
   const [query, setQuery] = useState("");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
-  // Sync slides, categories & products from database
+  // Sync slides, categories & products from database (skip eager mount fetch if supplied by Server Component)
   useEffect(() => {
-    // 0. Initial cached carousel slides
-    const initialSlides = getStoredSlides().filter((s) => s.status !== "Nonaktif");
-    if (initialSlides.length > 0) {
-      setSlides(initialSlides);
-    }
-    setCarouselSettings(getStoredCarouselSettings());
-
-    // Sync fresh slides
-    syncSlidesFromDatabase().then((dbSlides) => {
-      if (Array.isArray(dbSlides) && dbSlides.length > 0) {
-        const active = dbSlides.filter((s) => s.status !== "Nonaktif");
-        if (active.length > 0) setSlides(active);
+    if (!hasServerSlides) {
+      const initialCachedSlides = getStoredSlides().filter((s) => s.status !== "Nonaktif");
+      if (initialCachedSlides.length > 0) {
+        setSlides(initialCachedSlides);
       }
-    });
+      syncSlidesFromDatabase().then((dbSlides) => {
+        if (Array.isArray(dbSlides) && dbSlides.length > 0) {
+          const active = dbSlides.filter((s) => s.status !== "Nonaktif");
+          if (active.length > 0) setSlides(active);
+        }
+      });
+    }
+
+    if (!hasServerSettings) {
+      setCarouselSettings(getStoredCarouselSettings());
+    }
 
     const unsubSlides = subscribeSlides((updated) => {
       const active = (updated || []).filter((s) => s.status !== "Nonaktif");
@@ -86,37 +117,33 @@ function HeroSearch() {
       if (updated) setCarouselSettings(updated);
     });
 
-    // 1. Initial cached categories
-    const initialCats = getStoredCategories().filter((c) => c.status !== "Nonaktif");
-    if (initialCats.length > 0) {
-      setCategories(["Semua", ...initialCats.map((c) => c.name)]);
+    if (!hasServerCategories) {
+      const initialCats = getStoredCategories().filter((c) => c.status !== "Nonaktif");
+      if (initialCats.length > 0) {
+        setCategories(["Semua", ...initialCats.map((c) => c.name)]);
+      }
+      syncCategoriesFromDatabase().then((dbCategories) => {
+        if (Array.isArray(dbCategories) && dbCategories.length > 0) {
+          const activeCats = dbCategories.filter((c) => c.status !== "Nonaktif");
+          setCategories(["Semua", ...activeCats.map((c) => c.name)]);
+        }
+      });
     }
 
-    // 2. Fetch fresh categories
-    syncCategoriesFromDatabase().then((dbCategories) => {
-      if (Array.isArray(dbCategories) && dbCategories.length > 0) {
-        const activeCats = dbCategories.filter((c) => c.status !== "Nonaktif");
-        setCategories(["Semua", ...activeCats.map((c) => c.name)]);
-      }
-    });
-
-    // 3. Subscribe categories
     const unsubCats = subscribeCategories((updated) => {
       const activeCats = updated.filter((c) => c.status !== "Nonaktif");
       setCategories(["Semua", ...activeCats.map((c) => c.name)]);
     });
 
-    // 4. Initial cached products
-    setProducts(getStoredProducts().filter((p) => p.status !== "Nonaktif"));
+    if (!hasServerProducts) {
+      setProducts(getStoredProducts().filter((p) => p.status !== "Nonaktif"));
+      syncProductsFromDatabase().then((dbProducts) => {
+        if (Array.isArray(dbProducts) && dbProducts.length > 0) {
+          setProducts(dbProducts.filter((p) => p.status !== "Nonaktif"));
+        }
+      });
+    }
 
-    // 5. Fetch fresh products
-    syncProductsFromDatabase().then((dbProducts) => {
-      if (Array.isArray(dbProducts) && dbProducts.length > 0) {
-        setProducts(dbProducts.filter((p) => p.status !== "Nonaktif"));
-      }
-    });
-
-    // 6. Subscribe products
     const unsubProds = subscribeProducts((updated) => {
       setProducts(updated.filter((p) => p.status !== "Nonaktif"));
     });
@@ -127,7 +154,7 @@ function HeroSearch() {
       unsubCats();
       unsubProds();
     };
-  }, []);
+  }, [hasServerSlides, hasServerSettings, hasServerCategories, hasServerProducts]);
 
   // Slide rotation timer with configurable autoplay and interval
   useEffect(() => {
@@ -280,7 +307,7 @@ function HeroSearch() {
           alt={activeSlide.title || "Rumah Indah Carpet"}
           fill
           priority={current === 0}
-          fetchPriority={current === 0 ? "high" : "auto"}
+          fetchPriority={current === 0 ? "high" : undefined}
           quality={80}
           sizes="100vw"
           style={{

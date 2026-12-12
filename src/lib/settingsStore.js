@@ -99,8 +99,12 @@ export async function syncSettingsFromDatabase(force = false) {
   return inFlightSettingsPromise;
 }
 
+let cachedSettingsRaw = null;
+let cachedSettingsObj = DEFAULT_SETTINGS;
+
 /**
  * Mendapatkan pengaturan yang tersimpan di localStorage atau fallback ke default
+ * (Dimemoisasi di memori agar tidak memicu JSON.parse & re-render berulang saat hidrasi)
  */
 export function getStoredSettings() {
   if (typeof window === "undefined") {
@@ -110,14 +114,18 @@ export function getStoredSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_SETTINGS));
       return DEFAULT_SETTINGS;
     }
+    if (raw === cachedSettingsRaw) {
+      return cachedSettingsObj;
+    }
     const parsed = JSON.parse(raw);
-    return {
+    cachedSettingsRaw = raw;
+    cachedSettingsObj = {
       ...DEFAULT_SETTINGS,
       ...parsed,
     };
+    return cachedSettingsObj;
   } catch (error) {
     console.error("Gagal membaca pengaturan dari storage:", error);
     return DEFAULT_SETTINGS;

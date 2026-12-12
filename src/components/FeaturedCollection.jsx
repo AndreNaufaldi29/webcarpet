@@ -17,29 +17,36 @@ import {
   syncTestimonialsFromDatabase,
 } from "@/lib/testimonialStore";
 
-function FeaturedCollection() {
-  const [products, setProducts] = useState(DEFAULT_PRODUCTS);
-  const [testimonials, setTestimonials] = useState([]);
+function FeaturedCollection({ initialProducts, initialTestimonials }) {
+  const hasServerProducts = Array.isArray(initialProducts) && initialProducts.length > 0;
+  const hasServerTestimonials = Array.isArray(initialTestimonials);
+  const [products, setProducts] = useState(
+    hasServerProducts ? initialProducts : DEFAULT_PRODUCTS
+  );
+  const [testimonials, setTestimonials] = useState(
+    hasServerTestimonials ? initialTestimonials : []
+  );
 
   useEffect(() => {
-    // 1. Initial cached products & testimonials
-    setProducts(getStoredProducts());
-    setTestimonials(getStoredTestimonials());
+    if (!hasServerProducts) {
+      setProducts(getStoredProducts());
+      syncProductsFromDatabase().then((dbProducts) => {
+        if (Array.isArray(dbProducts) && dbProducts.length > 0) {
+          setProducts(dbProducts);
+        }
+      });
+    }
 
-    // 2. Fetch fresh from Prisma PostgreSQL Database
-    syncProductsFromDatabase().then((dbProducts) => {
-      if (Array.isArray(dbProducts) && dbProducts.length > 0) {
-        setProducts(dbProducts);
-      }
-    });
+    if (!hasServerTestimonials) {
+      setTestimonials(getStoredTestimonials());
+      syncTestimonialsFromDatabase().then((dbTestimonials) => {
+        if (Array.isArray(dbTestimonials) && dbTestimonials.length > 0) {
+          setTestimonials(dbTestimonials);
+        }
+      });
+    }
 
-    syncTestimonialsFromDatabase().then((dbTestimonials) => {
-      if (Array.isArray(dbTestimonials) && dbTestimonials.length > 0) {
-        setTestimonials(dbTestimonials);
-      }
-    });
-
-    // 3. Realtime subscriptions
+    // Realtime subscriptions
     const unsubscribeProducts = subscribeProducts((updated) => {
       setProducts(updated);
     });
@@ -52,7 +59,7 @@ function FeaturedCollection() {
       unsubscribeProducts();
       unsubscribeTestimonials();
     };
-  }, []);
+  }, [hasServerProducts, hasServerTestimonials]);
 
   // Filter products: prioritized by isFeatured === true, fallback to active products
   const activeProducts = products.filter((p) => p.status !== "Nonaktif");
@@ -60,7 +67,13 @@ function FeaturedCollection() {
   const displayCollections = featuredOnly.length > 0 ? featuredOnly : activeProducts.slice(0, 4);
 
   return (
-    <section className="featured-section">
+    <section
+      className="featured-section"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 680px",
+      }}
+    >
       <div className="featured-header">
         <span className="section-badge animate-badge-pop">
           <span>KOLEKSI UNGGULAN</span>

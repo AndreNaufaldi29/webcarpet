@@ -34,7 +34,13 @@ function Footer() {
   const whatsappUrl = `https://wa.me/${cleanWhatsapp.startsWith("0") ? "62" + cleanWhatsapp.slice(1) : cleanWhatsapp}`;
 
   return (
-    <footer className="ab-footer">
+    <footer
+      className="ab-footer"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 420px",
+      }}
+    >
       <div className="ab-footer-top">
         <div className="ab-footer-brand">
           <div className="ab-footer-logo-wrapper">

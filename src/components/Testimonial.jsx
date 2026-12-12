@@ -7,13 +7,19 @@ import {
   DEFAULT_TESTIMONIALS,
 } from "@/lib/testimonialStore";
 
-function Testimonial() {
-  const [testimonials, setTestimonials] = useState([]);
+function Testimonial({ initialTestimonials }) {
+  const hasServerData = Array.isArray(initialTestimonials) && initialTestimonials.length > 0;
+  const [testimonials, setTestimonials] = useState(() => {
+    if (!hasServerData) return DEFAULT_TESTIMONIALS;
+    const activeOnly = initialTestimonials.filter(
+      (item) => item.status === "Aktif" || !item.status
+    );
+    return activeOnly.length > 0 ? activeOnly : DEFAULT_TESTIMONIALS;
+  });
   const [current, setCurrent] = useState(0);
   const [mediaIndex, setMediaIndex] = useState(0);
 
   useEffect(() => {
-    // Ambil hanya testimonial yang berstatus "Aktif" (sudah disetujui admin)
     const loadActive = (allList) => {
       const list = Array.isArray(allList) ? allList : getStoredTestimonials();
       const activeOnly = list.filter(
@@ -24,13 +30,15 @@ function Testimonial() {
       );
     };
 
-    loadActive(getStoredTestimonials());
+    if (!hasServerData) {
+      loadActive(getStoredTestimonials());
+    }
     const unsubscribe = subscribeTestimonials((updatedList) => {
       loadActive(updatedList);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [hasServerData]);
 
   // Safe bounds check
   const activeList =
@@ -64,7 +72,13 @@ function Testimonial() {
   if (!currentItem) return null;
 
   return (
-    <section className="testimonial-section">
+    <section
+      className="testimonial-section"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 540px",
+      }}
+    >
       <h2>Testimoni Pelanggan</h2>
 
       <p className="subtitle">
@@ -112,6 +126,10 @@ function Testimonial() {
                 <img
                   src={currentItem.photo}
                   alt={currentItem.name}
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  decoding="async"
                   onError={(e) => {
                     e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
                       currentItem.name
@@ -153,9 +171,11 @@ function Testimonial() {
               <img
                 src={currentMedia[safeMediaIndex].src}
                 alt={`Dokumentasi Karpet - ${currentItem.name}`}
+                loading="lazy"
+                decoding="async"
               />
             ) : (
-              <video controls key={currentMedia[safeMediaIndex].src}>
+              <video controls preload="none" key={currentMedia[safeMediaIndex].src}>
                 <source
                   src={currentMedia[safeMediaIndex].src}
                   type="video/mp4"

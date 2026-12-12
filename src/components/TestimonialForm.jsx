@@ -30,15 +30,21 @@ import {
   FiLayers,
 } from "react-icons/fi";
 
-export default function TestimonialForm() {
+export default function TestimonialForm({ initialCategories, initialProducts } = {}) {
+  const hasServerCategories = Array.isArray(initialCategories) && initialCategories.length > 0;
+  const hasServerProducts = Array.isArray(initialProducts) && initialProducts.length > 0;
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState("");
-  const [categoriesList, setCategoriesList] = useState([]);
-  const [productsList, setProductsList] = useState([]);
+  const [categoriesList, setCategoriesList] = useState(
+    hasServerCategories ? initialCategories : []
+  );
+  const [productsList, setProductsList] = useState(
+    hasServerProducts ? initialProducts : []
+  );
 
   const fileInputRef = useRef(null);
 
@@ -52,19 +58,23 @@ export default function TestimonialForm() {
   });
 
   useEffect(() => {
-    setCategoriesList(getStoredCategories());
-    syncCategoriesFromDatabase().then((cats) => {
-      if (Array.isArray(cats) && cats.length > 0) {
-        setCategoriesList(cats);
-      }
-    });
+    if (!hasServerCategories) {
+      setCategoriesList(getStoredCategories());
+      syncCategoriesFromDatabase().then((cats) => {
+        if (Array.isArray(cats) && cats.length > 0) {
+          setCategoriesList(cats);
+        }
+      });
+    }
 
-    setProductsList(getStoredProducts());
-    syncProductsFromDatabase().then((prods) => {
-      if (Array.isArray(prods) && prods.length > 0) {
-        setProductsList(prods);
-      }
-    });
+    if (!hasServerProducts) {
+      setProductsList(getStoredProducts());
+      syncProductsFromDatabase().then((prods) => {
+        if (Array.isArray(prods) && prods.length > 0) {
+          setProductsList(prods);
+        }
+      });
+    }
 
     const unsubscribeCats = subscribeCategories((updated) => {
       setCategoriesList(updated);
@@ -78,7 +88,7 @@ export default function TestimonialForm() {
       unsubscribeCats();
       unsubscribeProds();
     };
-  }, []);
+  }, [hasServerCategories, hasServerProducts]);
 
   // State untuk menyimpan foto & video yang diunggah
   const [uploadedMedia, setUploadedMedia] = useState([]);
