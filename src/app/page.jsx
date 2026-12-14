@@ -12,6 +12,7 @@ import { DEFAULT_CATEGORIES } from "@/lib/categoryStore";
 import { DEFAULT_PRODUCTS } from "@/lib/productStore";
 import { DEFAULT_TESTIMONIALS } from "@/lib/testimonialStore";
 import { computeCategoryProductCount } from "@/lib/categorySync";
+import { toProductImageUrls } from "@/lib/productImageUrl";
 
 const Testimonial = dynamic(() => import("../components/Testimonial"), {
   ssr: true,
@@ -150,7 +151,9 @@ async function getHomeInitialData() {
     }
 
     if (Array.isArray(dbProducts) && dbProducts.length > 0) {
-      products = dbProducts.map(({ createdAt, updatedAt, ...rest }) => rest);
+      products = dbProducts.map(({ createdAt, updatedAt, ...rest }) =>
+        toProductImageUrls(rest, { coverOnly: true })
+      );
     }
 
     if (Array.isArray(dbTestimonials) && dbTestimonials.length > 0) {
@@ -187,8 +190,8 @@ export default async function HomePage() {
       />
       <Testimonial initialTestimonials={testimonials} />
       <LazyTestimonialForm
-        initialCategories={categories}
-        initialProducts={products}
+        initialCategories={categories.map(({ id, name, status }) => ({ id, name, status }))}
+        initialProducts={products.map(({ id, name, category, status }) => ({ id, name, category, status }))}
       />
     </>
   );

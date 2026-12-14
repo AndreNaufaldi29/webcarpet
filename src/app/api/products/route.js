@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { findOrCreateCategory, updateAllCategoryCounts } from "@/lib/categorySync";
+import { toProductImageUrls, resolveProductImagesForSave } from "@/lib/productImageUrl";
 
 export const dynamic = "force-dynamic";
 
@@ -65,11 +66,11 @@ export async function GET(request) {
             )
           : 0;
 
-      return {
+      return toProductImageUrls({
         ...prod,
         reviews: count,
         rating: avg,
-      };
+      });
     });
 
     return NextResponse.json(
@@ -189,7 +190,7 @@ export async function POST(request) {
       console.warn("Log product create error:", e);
     }
 
-    return NextResponse.json({ success: true, data: product }, { status: 201 });
+    return NextResponse.json({ success: true, data: toProductImageUrls(product) }, { status: 201 });
   } catch (error) {
     console.error("Error creating product:", error);
     return NextResponse.json(
@@ -223,7 +224,13 @@ export async function PUT(request) {
     if (rating !== undefined) updateData.rating = Number(rating);
     if (reviews !== undefined) updateData.reviews = Number(reviews);
     if (description !== undefined) updateData.description = description.trim();
-    if (images && Array.isArray(images)) updateData.images = images;
+    if (images && Array.isArray(images)) {
+      const existing = await prisma.product.findUnique({
+        where: { id: Number(id) },
+        select: { images: true },
+      });
+      updateData.images = resolveProductImagesForSave(images, existing?.images || [], id);
+    }
     if (isFeatured !== undefined) updateData.isFeatured = Boolean(isFeatured);
     if (isNew !== undefined) updateData.isNew = Boolean(isNew);
     if (specifications) updateData.specifications = specifications;
@@ -256,7 +263,7 @@ export async function PUT(request) {
       console.warn("Log product update error:", e);
     }
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({ success: true, data: toProductImageUrls(updated) });
   } catch (error) {
     console.error("Error updating product:", error);
     return NextResponse.json(

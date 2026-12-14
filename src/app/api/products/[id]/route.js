@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { findOrCreateCategory, updateAllCategoryCounts } from "@/lib/categorySync";
+import { toProductImageUrls, resolveProductImagesForSave } from "@/lib/productImageUrl";
 
 export const dynamic = "force-dynamic";
 
@@ -48,11 +49,11 @@ export async function GET(request, { params }) {
           )
         : 0;
 
-    const enrichedProduct = {
+    const enrichedProduct = toProductImageUrls({
       ...product,
       reviews: count,
       rating: avg,
-    };
+    });
 
     return NextResponse.json(
       { success: true, data: enrichedProduct },
@@ -93,6 +94,14 @@ export async function PUT(request, { params }) {
       }
     }
 
+    if (Array.isArray(body.images)) {
+      const existing = await prisma.product.findUnique({
+        where: { id: Number(id) },
+        select: { images: true },
+      });
+      updateData.images = resolveProductImagesForSave(body.images, existing?.images || [], id);
+    }
+
     const product = await prisma.product.update({
       where: { id: Number(id) },
       data: updateData,
@@ -107,7 +116,7 @@ export async function PUT(request, { params }) {
       console.warn("Revalidate warning:", e);
     }
 
-    return NextResponse.json({ success: true, data: product });
+    return NextResponse.json({ success: true, data: toProductImageUrls(product) });
   } catch (error) {
     console.error("Error updating product:", error);
     return NextResponse.json(
