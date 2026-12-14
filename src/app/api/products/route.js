@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { findOrCreateCategory, updateAllCategoryCounts } from "@/lib/categorySync";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
@@ -73,7 +76,7 @@ export async function GET(request) {
       { success: true, data: enrichedProducts },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
@@ -163,8 +166,15 @@ export async function POST(request) {
       }
     }
 
-    // 2. Update jumlah produk di kategori secara otomatis
-    updateAllCategoryCounts().catch((e) => console.warn("Update category count error:", e));
+    // 2. Update jumlah produk di kategori secara otomatis (WAJIB await agar selesai di serverless)
+    await updateAllCategoryCounts();
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
+    }
 
     try {
       await prisma.adminLog.create({
@@ -224,7 +234,14 @@ export async function PUT(request) {
     });
 
     // Update jumlah produk di kategori
-    updateAllCategoryCounts().catch((e) => console.warn("Update category count error:", e));
+    await updateAllCategoryCounts();
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
+    }
 
     try {
       await prisma.adminLog.create({
@@ -266,7 +283,14 @@ export async function DELETE(request) {
     });
 
     // Update jumlah produk di kategori
-    updateAllCategoryCounts().catch((e) => console.warn("Update category count error:", e));
+    await updateAllCategoryCounts();
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
+    }
 
     try {
       await prisma.adminLog.create({

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { updateAllCategoryCounts } from "@/lib/categorySync";
 
 export async function POST() {
   try {
@@ -197,6 +198,9 @@ export async function POST() {
     } catch (seqErr) {
       console.warn("Sequence sync warning in API:", seqErr);
     }
+
+    // 6. Sinkronkan relasi & jumlah produk pada setiap kategori
+    await updateAllCategoryCounts();
 
     return NextResponse.json({
       success: true,

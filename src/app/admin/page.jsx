@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/admin/Sidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
-import { getStoredProducts, subscribeProducts, DEFAULT_PRODUCTS } from "@/lib/productStore";
+import { getStoredProducts, subscribeProducts, syncProductsFromDatabase, DEFAULT_PRODUCTS } from "@/lib/productStore";
+import { getStoredCategories, subscribeCategories, syncCategoriesFromDatabase, DEFAULT_CATEGORIES } from "@/lib/categoryStore";
 import { getStoredTestimonials, subscribeTestimonials } from "@/lib/testimonialStore";
 import { getStoredPortfolios, subscribePortfolios, DEFAULT_PORTFOLIOS } from "@/lib/portfolioStore";
 
@@ -32,19 +33,32 @@ export default function AdminDashboardPage() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [productsList, setProductsList] = useState(DEFAULT_PRODUCTS);
+  const [categoriesCount, setCategoriesCount] = useState(DEFAULT_CATEGORIES.length);
   const [testimonialsCount, setTestimonialsCount] = useState(4);
   const [portfoliosCount, setPortfoliosCount] = useState(4);
   const [recentPortfolios, setRecentPortfolios] = useState(DEFAULT_PORTFOLIOS);
 
   useEffect(() => {
     setProductsList(getStoredProducts());
+    setCategoriesCount(getStoredCategories().length);
     setTestimonialsCount(getStoredTestimonials().length);
     const initialPorts = getStoredPortfolios();
     setPortfoliosCount(initialPorts.length);
     setRecentPortfolios(initialPorts);
 
+    syncProductsFromDatabase(true).then((updated) => {
+      if (Array.isArray(updated)) setProductsList(updated);
+    });
+    syncCategoriesFromDatabase(true).then((updated) => {
+      if (Array.isArray(updated)) setCategoriesCount(updated.length);
+    });
+
     const unsubProd = subscribeProducts((updated) => {
       setProductsList(updated);
+    });
+
+    const unsubCat = subscribeCategories((updated) => {
+      setCategoriesCount(updated.length);
     });
 
     const unsubTesti = subscribeTestimonials((updated) => {
@@ -58,6 +72,7 @@ export default function AdminDashboardPage() {
 
     return () => {
       unsubProd();
+      unsubCat();
       unsubTesti();
       unsubPort();
     };
@@ -73,7 +88,7 @@ export default function AdminDashboardPage() {
     },
     {
       title: "Kategori Karpet",
-      value: "6",
+      value: categoriesCount.toString(),
       change: "Aktif",
       color: "green",
       Icon: FiGrid,

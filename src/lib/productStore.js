@@ -1,4 +1,5 @@
 // Store terpusat untuk Manajemen Produk AB Carpet (Database Prisma + Local Cache + Realtime Sync)
+import { syncCategoriesFromDatabase } from "@/lib/categoryStore";
 
 export const DEFAULT_PRODUCTS = [
   {
@@ -149,15 +150,15 @@ export async function syncProductsFromDatabase(force = false) {
     return getStoredProducts();
   }
 
-  if (inFlightProductsPromise) {
+  if (inFlightProductsPromise && !force) {
     return inFlightProductsPromise;
   }
 
   inFlightProductsPromise = (async () => {
     try {
-      const res = await fetch("/api/products");
+      const res = await fetch("/api/products", { cache: "no-store" });
       const json = await res.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+      if (json.success && Array.isArray(json.data)) {
         lastProductsSyncTime = Date.now();
         saveProducts(json.data);
         return json.data;
@@ -351,6 +352,7 @@ export async function addProduct({
     if (result.success && result.data) {
       const updated = [result.data, ...current];
       saveProducts(updated);
+      syncCategoriesFromDatabase(true).catch(() => {});
       return result.data;
     }
   } catch (err) {
@@ -384,6 +386,7 @@ export async function updateProduct(id, updatedFields) {
         item.id === numId ? { ...item, ...result.data } : item
       );
       saveProducts(updated);
+      syncCategoriesFromDatabase(true).catch(() => {});
       return updated;
     }
   } catch (err) {
@@ -413,6 +416,7 @@ export async function deleteProduct(id) {
 
   try {
     await fetch(`/api/products/${numId}`, { method: "DELETE" });
+    syncCategoriesFromDatabase(true).catch(() => {});
   } catch (err) {
     console.warn("Delete produk ke API gagal:", err);
   }

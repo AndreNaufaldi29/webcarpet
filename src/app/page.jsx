@@ -11,6 +11,7 @@ import { DEFAULT_SLIDES, DEFAULT_CAROUSEL_SETTINGS } from "@/lib/carouselStore";
 import { DEFAULT_CATEGORIES } from "@/lib/categoryStore";
 import { DEFAULT_PRODUCTS } from "@/lib/productStore";
 import { DEFAULT_TESTIMONIALS } from "@/lib/testimonialStore";
+import { computeCategoryProductCount } from "@/lib/categorySync";
 
 const Testimonial = dynamic(() => import("../components/Testimonial"), {
   ssr: true,
@@ -136,10 +137,16 @@ async function getHomeInitialData() {
     }
 
     if (Array.isArray(dbCategories) && dbCategories.length > 0) {
-      categories = dbCategories.map(({ createdAt, updatedAt, ...rest }) => ({
-        ...rest,
-        products: rest.productsCount ?? 0,
-      }));
+      const validCategoryIds = new Set(dbCategories.map((c) => c.id));
+      const productsForCount = Array.isArray(dbProducts) ? dbProducts : [];
+      categories = dbCategories.map(({ createdAt, updatedAt, ...rest }) => {
+        const count = computeCategoryProductCount(rest, productsForCount, validCategoryIds);
+        return {
+          ...rest,
+          products: count,
+          productsCount: count,
+        };
+      });
     }
 
     if (Array.isArray(dbProducts) && dbProducts.length > 0) {

@@ -91,18 +91,22 @@ export async function syncCategoriesFromDatabase(force = false) {
     return getStoredCategories();
   }
 
-  if (inFlightCategoriesPromise) {
+  if (inFlightCategoriesPromise && !force) {
     return inFlightCategoriesPromise;
   }
 
   inFlightCategoriesPromise = (async () => {
     try {
-      const res = await fetch("/api/categories");
+      const res = await fetch("/api/categories", { cache: "no-store" });
       const json = await res.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+      if (json.success && Array.isArray(json.data)) {
+        const normalized = json.data.map((cat) => {
+          const count = Number(cat.products ?? cat.productsCount ?? 0);
+          return { ...cat, products: count, productsCount: count };
+        });
         lastCategoriesSyncTime = Date.now();
-        saveCategories(json.data);
-        return json.data;
+        saveCategories(normalized);
+        return normalized;
       }
     } catch (err) {
       console.warn("Gagal sinkron database kategori:", err);

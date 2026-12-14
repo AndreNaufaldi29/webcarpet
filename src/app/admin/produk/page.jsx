@@ -102,15 +102,15 @@ export default function ProductsPage() {
     setIsSyncing(true);
     try {
       // Sync products
-      const res = await fetch("/api/products");
+      const res = await fetch("/api/products", { cache: "no-store" });
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setProducts(json.data);
         saveProducts(json.data);
       }
 
-      // Also sync categories from DB
-      const dbCategories = await syncCategoriesFromDatabase();
+      // Also sync categories from DB (force fresh so counts & newly added categories stay synced)
+      const dbCategories = await syncCategoriesFromDatabase(true);
       if (Array.isArray(dbCategories)) {
         setCategoriesList(dbCategories);
       }
@@ -299,6 +299,11 @@ export default function ProductsPage() {
       },
     });
 
+    const dbCategories = await syncCategoriesFromDatabase(true);
+    if (Array.isArray(dbCategories)) {
+      setCategoriesList(dbCategories);
+    }
+
     setShowAddModal(false);
     showToast(`Produk "${newProd.name}" berhasil disimpan ke Database!`);
   };
@@ -336,6 +341,11 @@ export default function ProductsPage() {
       },
     });
 
+    const dbCategories = await syncCategoriesFromDatabase(true);
+    if (Array.isArray(dbCategories)) {
+      setCategoriesList(dbCategories);
+    }
+
     setShowEditModal(false);
     showToast(`Produk "${formData.name}" berhasil diperbarui di Database!`);
   };
@@ -346,6 +356,11 @@ export default function ProductsPage() {
   const handleConfirmDelete = async () => {
     if (!selectedProduct) return;
     await deleteProduct(selectedProduct.id);
+    const dbCategories = await syncCategoriesFromDatabase(true);
+    if (Array.isArray(dbCategories)) {
+      setCategoriesList(dbCategories);
+    }
+
     setShowDeleteModal(false);
     showToast(`Produk "${selectedProduct.name}" berhasil dihapus dari Database.`);
   };

@@ -75,7 +75,7 @@ function Catalog() {
     });
 
     // 4. Fetch categories from Prisma DB
-    fetch("/api/categories")
+    fetch("/api/categories", { cache: "no-store" })
       .then((res) => res.json())
       .then((json) => {
         if (json.success && Array.isArray(json.data) && json.data.length > 0) {

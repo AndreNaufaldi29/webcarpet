@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { findOrCreateCategory, updateAllCategoryCounts } from "@/lib/categorySync";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request, { params }) {
   try {
@@ -55,7 +58,7 @@ export async function GET(request, { params }) {
       { success: true, data: enrichedProduct },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
@@ -95,7 +98,14 @@ export async function PUT(request, { params }) {
       data: updateData,
     });
 
-    updateAllCategoryCounts().catch((e) => console.warn("Update category count error:", e));
+    await updateAllCategoryCounts();
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
+    }
 
     return NextResponse.json({ success: true, data: product });
   } catch (error) {
@@ -114,7 +124,14 @@ export async function DELETE(request, { params }) {
       where: { id: Number(id) },
     });
 
-    updateAllCategoryCounts().catch((e) => console.warn("Update category count error:", e));
+    await updateAllCategoryCounts();
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
+    }
 
     return NextResponse.json({
       success: true,

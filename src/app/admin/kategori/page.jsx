@@ -154,11 +154,15 @@ export default function KategoriPage() {
   const fetchCategoriesFromDB = async (showNotification = false) => {
     setIsSyncing(true);
     try {
-      const res = await fetch("/api/categories");
+      const res = await fetch("/api/categories", { cache: "no-store" });
       const json = await res.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-        setCategories(json.data);
-        saveCategories(json.data);
+      if (json.success && Array.isArray(json.data)) {
+        const normalized = json.data.map((cat) => {
+          const count = Number(cat.products ?? cat.productsCount ?? 0);
+          return { ...cat, products: count, productsCount: count };
+        });
+        setCategories(normalized);
+        saveCategories(normalized);
         if (showNotification) {
           showToast("Data kategori berhasil disinkronkan dari Database Prisma!");
         }
@@ -248,11 +252,17 @@ export default function KategoriPage() {
       });
       const result = await res.json();
       if (result.success && result.data) {
-        const updated = [result.data, ...categories];
+        const created = {
+          ...result.data,
+          products: Number(result.data.products ?? result.data.productsCount ?? 0),
+          productsCount: Number(result.data.productsCount ?? result.data.products ?? 0),
+        };
+        const updated = [created, ...categories];
         setCategories(updated);
         saveCategories(updated);
         setShowAddModal(false);
-        showToast(`Kategori "${result.data.name}" berhasil disimpan ke Database!`);
+        showToast(`Kategori "${created.name}" berhasil disimpan ke Database!`);
+        fetchCategoriesFromDB(false);
         return;
       }
     } catch (err) {
@@ -289,11 +299,17 @@ export default function KategoriPage() {
       });
       const result = await res.json();
       if (result.success && result.data) {
-        const updated = categories.map((cat) => (cat.id === selectedCategory.id ? { ...cat, ...result.data } : cat));
+        const edited = {
+          ...result.data,
+          products: Number(result.data.products ?? result.data.productsCount ?? 0),
+          productsCount: Number(result.data.productsCount ?? result.data.products ?? 0),
+        };
+        const updated = categories.map((cat) => (cat.id === selectedCategory.id ? { ...cat, ...edited } : cat));
         setCategories(updated);
         saveCategories(updated);
         setShowEditModal(false);
         showToast(`Kategori "${formData.name}" berhasil diperbarui di Database!`);
+        fetchCategoriesFromDB(false);
         return;
       }
     } catch (err) {
@@ -325,11 +341,14 @@ export default function KategoriPage() {
   };
 
   const filteredCategories = categories.filter((cat) =>
-    cat.name.toLowerCase().includes(search.toLowerCase()) ||
-    cat.description.toLowerCase().includes(search.toLowerCase())
+    (cat.name || "").toLowerCase().includes(search.toLowerCase()) ||
+    (cat.description || "").toLowerCase().includes(search.toLowerCase())
   );
 
-  const totalProducts = categories.reduce((sum, item) => sum + item.products, 0);
+  const totalProducts = categories.reduce(
+    (sum, item) => sum + Number(item.products ?? item.productsCount ?? 0),
+    0
+  );
 
   const getIcon = (type, name = "") => {
     const t = (type || "").toLowerCase();
@@ -654,13 +673,13 @@ export default function KategoriPage() {
                     />
                   </div>
                   <div className="admin-form-group">
-                    <label>Jumlah Produk Awal</label>
+                    <label>Jumlah Produk (Otomatis)</label>
                     <input
-                      type="number"
+                      type="text"
                       className="admin-input"
-                      min="0"
-                      value={formData.products}
-                      onChange={(e) => setFormData({ ...formData, products: e.target.value })}
+                      value="Dihitung otomatis dari Katalog Produk"
+                      readOnly
+                      disabled
                     />
                   </div>
                 </div>
@@ -806,13 +825,13 @@ export default function KategoriPage() {
                     />
                   </div>
                   <div className="admin-form-group">
-                    <label>Jumlah Produk</label>
+                    <label>Jumlah Produk Terhubung (Otomatis)</label>
                     <input
                       type="number"
                       className="admin-input"
-                      min="0"
                       value={formData.products}
-                      onChange={(e) => setFormData({ ...formData, products: e.target.value })}
+                      readOnly
+                      disabled
                     />
                   </div>
                 </div>

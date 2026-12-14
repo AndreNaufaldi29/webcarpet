@@ -1,28 +1,38 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
+import {
+  computeCategoryProductCount,
+  updateAllCategoryCounts,
+} from "@/lib/categorySync";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const categories = await prisma.category.findMany({
-      orderBy: { id: "asc" },
-      include: {
-        _count: {
-          select: { products: true },
-        },
-      },
-    });
+    const [categories, allProducts] = await Promise.all([
+      prisma.category.findMany({
+        orderBy: { id: "asc" },
+      }),
+      prisma.product.findMany({
+        select: { id: true, category: true, categoryId: true },
+      }),
+    ]);
 
-    const allProducts = await prisma.product.findMany({
-      select: { id: true, category: true, categoryId: true },
-    });
+    const validCategoryIds = new Set(categories.map((c) => c.id));
+    const dbSyncUpdates = [];
 
     const formatted = categories.map((cat) => {
-      const normCatName = (cat.name || "").toLowerCase().replace(/^karpet\s+/i, "").trim();
-      const count = allProducts.filter((p) => {
-        if (p.categoryId === cat.id) return true;
-        const pCatNorm = (p.category || "").toLowerCase().replace(/^karpet\s+/i, "").trim();
-        return pCatNorm === normCatName || p.category === cat.name;
-      }).length;
+      const count = computeCategoryProductCount(cat, allProducts, validCategoryIds);
+
+      if (cat.productsCount !== count) {
+        dbSyncUpdates.push(
+          prisma.category.update({
+            where: { id: cat.id },
+            data: { productsCount: count },
+          })
+        );
+      }
 
       return {
         ...cat,
@@ -31,11 +41,17 @@ export async function GET() {
       };
     });
 
+    if (dbSyncUpdates.length > 0) {
+      await Promise.all(dbSyncUpdates).catch((err) =>
+        console.warn("Auto-sync category counts on GET warning:", err)
+      );
+    }
+
     return NextResponse.json(
       { success: true, data: formatted },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
@@ -51,7 +67,7 @@ export async function GET() {
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { name, slug, description = "", products = 0, status = "Aktif", iconType = "custom" } = body;
+    const { name, slug, description = "", status = "Aktif", iconType = "custom" } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json(
@@ -60,16 +76,22 @@ export async function POST(request) {
       );
     }
 
-    const finalSlug = slug || name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
+    const finalSlug =
+      slug ||
+      name
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
 
     let category;
     try {
       category = await prisma.category.create({
         data: {
           name: name.trim(),
-          slug: finalSlug,
+          slug: finalSlug || `kategori-${Date.now()}`,
           description: description.trim(),
-          productsCount: Number(products) || 0,
+          productsCount: 0,
           status: status || "Aktif",
           iconType: iconType || "custom",
         },
@@ -82,9 +104,9 @@ export async function POST(request) {
         category = await prisma.category.create({
           data: {
             name: name.trim(),
-            slug: `${finalSlug}-${Date.now()}`,
+            slug: `${finalSlug || "kategori"}-${Date.now()}`,
             description: description.trim(),
-            productsCount: Number(products) || 0,
+            productsCount: 0,
             status: status || "Aktif",
             iconType: iconType || "custom",
           },
@@ -92,6 +114,17 @@ export async function POST(request) {
       } else {
         throw createErr;
       }
+    }
+
+    // Sinkronkan relasi produk & hitung ulang jumlah produk aktual di kategori baru
+    const countsById = await updateAllCategoryCounts();
+    const syncedCount = countsById.get(category.id) ?? 0;
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
     }
 
     try {
@@ -107,7 +140,17 @@ export async function POST(request) {
       console.warn("Log category create error:", e);
     }
 
-    return NextResponse.json({ success: true, data: category }, { status: 201 });
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          ...category,
+          products: syncedCount,
+          productsCount: syncedCount,
+        },
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Error creating category:", error);
     return NextResponse.json(
@@ -120,7 +163,7 @@ export async function POST(request) {
 export async function PUT(request) {
   try {
     const body = await request.json();
-    const { id, name, slug, description, products, status, iconType } = body;
+    const { id, name, slug, description, status, iconType } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -129,18 +172,52 @@ export async function PUT(request) {
       );
     }
 
+    const numId = Number(id);
+    const existing = await prisma.category.findUnique({ where: { id: numId } });
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, error: "Kategori tidak ditemukan" },
+        { status: 404 }
+      );
+    }
+
     const updateData = {};
     if (name) updateData.name = name.trim();
     if (slug) updateData.slug = slug.trim();
     if (description !== undefined) updateData.description = description.trim();
-    if (products !== undefined) updateData.productsCount = Number(products) || 0;
     if (status) updateData.status = status;
     if (iconType) updateData.iconType = iconType;
 
     const updated = await prisma.category.update({
-      where: { id: Number(id) },
+      where: { id: numId },
       data: updateData,
     });
+
+    // Jika nama kategori berubah, perbarui nama kategori pada semua produk terkait
+    if (name && name.trim() !== existing.name) {
+      await prisma.product.updateMany({
+        where: {
+          OR: [
+            { categoryId: numId },
+            { category: { equals: existing.name, mode: "insensitive" } },
+          ],
+        },
+        data: {
+          category: updated.name,
+          categoryId: numId,
+        },
+      });
+    }
+
+    const countsById = await updateAllCategoryCounts();
+    const syncedCount = countsById.get(numId) ?? 0;
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
+    }
 
     try {
       await prisma.adminLog.create({
@@ -155,7 +232,14 @@ export async function PUT(request) {
       console.warn("Log category update error:", e);
     }
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...updated,
+        products: syncedCount,
+        productsCount: syncedCount,
+      },
+    });
   } catch (error) {
     console.error("Error updating category:", error);
     return NextResponse.json(
@@ -180,6 +264,15 @@ export async function DELETE(request) {
     const deleted = await prisma.category.delete({
       where: { id: Number(id) },
     });
+
+    await updateAllCategoryCounts();
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
+    }
 
     try {
       await prisma.adminLog.create({
