@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
@@ -20,7 +23,7 @@ export async function GET(request) {
       { success: true, data: testimonials },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
@@ -74,12 +77,13 @@ export async function POST(request) {
           name: name.trim(),
           role: role.trim(),
           category,
+          productName: productName ? productName.trim() : null,
           city: city.trim(),
           text: reviewText.trim(),
           rating: Number(rating) || 5,
           status: status || "Aktif",
           avatarBg: avatarBg || "#2563eb",
-          photo: photo || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=2563eb&color=fff`,
+          photo: photo ? photo.trim() : null,
           media: Array.isArray(media) ? media : [],
           date: formattedDate,
         },
@@ -158,6 +162,13 @@ export async function POST(request) {
       console.warn("Log testimonial create error:", e);
     }
 
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: testimonial }, { status: 201 });
   } catch (error) {
     console.error("Error creating testimonial:", error);
@@ -171,7 +182,7 @@ export async function POST(request) {
 export async function PUT(request) {
   try {
     const body = await request.json();
-    const { id, name, role, category, city, text, review, rating, status, photo, media } = body;
+    const { id, name, role, category, productName, city, text, review, rating, status, photo, media } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -186,6 +197,7 @@ export async function PUT(request) {
     if (name) updateData.name = name.trim();
     if (role !== undefined) updateData.role = role.trim();
     if (category) updateData.category = category;
+    if (productName !== undefined) updateData.productName = productName ? productName.trim() : null;
     if (city !== undefined) updateData.city = city.trim();
     if (reviewText !== undefined) updateData.text = reviewText.trim();
     if (rating !== undefined) updateData.rating = Number(rating);
@@ -209,6 +221,13 @@ export async function PUT(request) {
       });
     } catch (e) {
       console.warn("Log testimonial update error:", e);
+    }
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
     }
 
     return NextResponse.json({ success: true, data: updated });
@@ -248,6 +267,13 @@ export async function DELETE(request) {
       });
     } catch (e) {
       console.warn("Log testimonial delete error:", e);
+    }
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/catalog");
+    } catch (e) {
+      console.warn("Revalidate warning:", e);
     }
 
     return NextResponse.json({ success: true, message: "Testimoni berhasil dihapus dari database" });

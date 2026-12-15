@@ -47,14 +47,10 @@ function Testimonial({ initialTestimonials }) {
   const currentItem = activeList[safeIndex] || activeList[0];
 
   const currentMedia =
-    currentItem?.media && currentItem.media.length > 0
+    Array.isArray(currentItem?.media) && currentItem.media.length > 0
       ? currentItem.media
-      : [
-          {
-            type: "image",
-            src: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1200",
-          },
-        ];
+      : [];
+  const hasMedia = currentMedia.length > 0;
 
   const safeMediaIndex =
     mediaIndex >= currentMedia.length ? 0 : mediaIndex;
@@ -94,13 +90,16 @@ function Testimonial({ initialTestimonials }) {
           ❮
         </button>
 
-        <div className="testimonial-grid">
-          <div className="testimonial-info">
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "8px" }}>
+        <div
+          className="testimonial-grid"
+          style={hasMedia ? undefined : { gridTemplateColumns: "1fr" }}
+        >
+          <div className="testimonial-info" style={hasMedia ? undefined : { maxWidth: "680px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", flexWrap: "wrap", marginBottom: "8px" }}>
               <div className="stars">
                 {"⭐".repeat(Math.max(1, Math.min(5, currentItem.rating || 5)))}
               </div>
-              {currentItem.category && (
+              {(currentItem.productName || currentItem.category) && (
                 <span
                   style={{
                     fontSize: "0.75rem",
@@ -112,7 +111,7 @@ function Testimonial({ initialTestimonials }) {
                     border: "1px solid rgba(42, 97, 81, 0.25)",
                   }}
                 >
-                  {currentItem.category}
+                  {currentItem.productName || currentItem.category}
                 </span>
               )}
             </div>
@@ -132,6 +131,7 @@ function Testimonial({ initialTestimonials }) {
             </div>
           </div>
 
+          {hasMedia && (
           <div className="testimonial-media">
             {currentMedia[safeMediaIndex]?.type === "image" ? (
               <img
@@ -194,6 +194,7 @@ function Testimonial({ initialTestimonials }) {
               </>
             )}
           </div>
+          )}
         </div>
 
         <button

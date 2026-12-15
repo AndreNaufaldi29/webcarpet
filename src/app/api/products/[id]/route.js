@@ -33,8 +33,8 @@ export async function GET(request, { params }) {
     const matchedTestimonials = testimonials.filter((t) => {
       const tProd = (t.productName || "").toLowerCase().trim();
       const tCat = (t.category || "").toLowerCase().trim();
-      if (tProd && (tProd === pName || pName.includes(tProd) || tProd.includes(pName))) return true;
-      if (!tProd && tCat && (tCat === pCat || pCat.includes(tCat) || tCat.includes(pCat))) return true;
+      if (tProd) return tProd === pName;
+      if (tCat && tCat === pCat) return true;
       return false;
     });
 

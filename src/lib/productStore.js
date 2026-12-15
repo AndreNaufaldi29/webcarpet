@@ -230,10 +230,10 @@ export function calculateProductRatingFromTestimonials(product, testimonials = [
     const tProd = (t.productName || "").toLowerCase().trim();
     const tCat = (t.category || "").toLowerCase().trim();
 
-    if (tProd && (tProd === pName || pName.includes(tProd) || tProd.includes(pName))) {
-      return true;
+    if (tProd) {
+      return tProd === pName;
     }
-    if (!tProd && tCat && (tCat === pCat || pCat.includes(tCat) || tCat.includes(pCat))) {
+    if (tCat && tCat === pCat) {
       return true;
     }
     return false;

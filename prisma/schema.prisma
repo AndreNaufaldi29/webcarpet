@@ -87,11 +87,12 @@ model Portfolio {
 
 // 5. Model Testimonial & Review Pelanggan
 model Testimonial {
-  id        Int      @id @default(autoincrement())
-  name      String
-  role      String?  @default("Pelanggan AB Carpet")
-  category  String   @default("Karpet Masjid")
-  city      String?  @default("Indonesia")
+  id          Int      @id @default(autoincrement())
+  name        String
+  role        String?  @default("Pelanggan AB Carpet")
+  category    String   @default("Karpet Masjid")
+  productName String?
+  city        String?  @default("Indonesia")
   text      String   @db.Text
   rating    Int      @default(5)
   status    String   @default("Menunggu Persetujuan") // "Aktif", "Menunggu Persetujuan", "Ditolak"

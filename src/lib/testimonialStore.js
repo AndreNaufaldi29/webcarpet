@@ -156,15 +156,15 @@ export async function syncTestimonialsFromDatabase(force = false) {
     return getStoredTestimonials();
   }
 
-  if (inFlightTestimonialsPromise) {
+  if (inFlightTestimonialsPromise && !force) {
     return inFlightTestimonialsPromise;
   }
 
   inFlightTestimonialsPromise = (async () => {
     try {
-      const res = await fetch("/api/testimonials");
+      const res = await fetch("/api/testimonials", { cache: "no-store" });
       const json = await res.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+      if (json.success && Array.isArray(json.data)) {
         lastTestimonialsSyncTime = Date.now();
         saveTestimonials(json.data);
         return json.data;
@@ -205,15 +205,7 @@ export async function addTestimonial({
     year: "numeric",
   });
 
-  const finalMedia =
-    Array.isArray(media) && media.length > 0
-      ? media
-      : [
-          {
-            type: "image",
-            src: defaultImg,
-          },
-        ];
+  const finalMedia = Array.isArray(media) ? media : [];
 
   const trimmedRole = role.trim();
   const finalRole = trimmedRole
@@ -231,9 +223,7 @@ export async function addTestimonial({
     status: status,
     avatarBg: randomColor,
     date: formattedDate,
-    photo: `https://ui-avatars.com/api/?name=${encodeURIComponent(
-      name
-    )}&background=${randomColor.replace("#", "")}&color=fff`,
+    photo: "",
     media: finalMedia,
   };
 
