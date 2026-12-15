@@ -26,9 +26,21 @@
   --accent-hover: #c9b190;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background: var(--light-cream, #FCF7F0) !important;
   color: var(--text);
+}
+
+.site-shell {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body.dark {
