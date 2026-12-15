@@ -122,40 +122,6 @@ function Testimonial({ initialTestimonials }) {
             </p>
 
             <div className="user">
-              {currentItem.photo ? (
-                <img
-                  src={currentItem.photo}
-                  alt={currentItem.name}
-                  width={48}
-                  height={48}
-                  loading="lazy"
-                  decoding="async"
-                  onError={(e) => {
-                    e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                      currentItem.name
-                    )}&background=0A3B25&color=fff`;
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "50%",
-                    background: currentItem.avatarBg || "#0A3B25",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "white",
-                    fontWeight: "bold",
-                    fontSize: "18px",
-                    flexShrink: 0,
-                  }}
-                >
-                  {currentItem.name?.charAt(0) || "U"}
-                </div>
-              )}
-
               <div>
                 <h4>{currentItem.name}</h4>
                 <span>

@@ -2104,7 +2104,7 @@ body.dark .testimonial-text {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  text-align: left;
+  text-align: center;
 }
 
 .user img {

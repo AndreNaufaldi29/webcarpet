@@ -557,18 +557,6 @@ export default function ProductDetail() {
               {productTestimonials.map((t, idx) => (
                 <div key={t.id || idx} className="product-review-card">
                   <div className="review-card-header">
-                    <div className="reviewer-avatar-wrap">
-                      {t.photo ? (
-                        <img src={t.photo} alt={t.name} className="reviewer-avatar" />
-                      ) : (
-                        <div
-                          className="reviewer-avatar-placeholder"
-                          style={{ background: t.avatarBg || "#0A3B25" }}
-                        >
-                          {t.name?.charAt(0) || "U"}
-                        </div>
-                      )}
-                    </div>
                     <div className="reviewer-meta">
                       <h4>{t.name}</h4>
                       <p>
