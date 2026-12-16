@@ -9,6 +9,11 @@ import {
   subscribeBranches,
 } from "@/lib/branchStore";
 import {
+  compressImageToDataUrl,
+  validateVercelPayloadSize,
+  parseApiResponse,
+} from "@/lib/imageUpload";
+import {
   FiPlus as LucidePlus,
   FiMapPin as LucideMapPin,
   FiEdit2 as LucideEdit,
@@ -102,7 +107,7 @@ export default function CabangPage() {
   const fetchBranchesFromDB = async (showNotification = false) => {
     setIsSyncing(true);
     try {
-      const res = await fetch("/api/branches");
+      const res = await fetch("/api/branches", { cache: "no-store" });
       const json = await res.json();
       if (json.success && Array.isArray(json.data) && json.data.length > 0) {
         setBranches(json.data);
@@ -135,30 +140,38 @@ export default function CabangPage() {
     };
   }, []);
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
 
     if (!file.type.startsWith("image/")) {
       showToast("Format tidak didukung. Silakan pilih file gambar (JPG, PNG, WebP).");
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      showToast("Ukuran gambar maksimal adalah 10MB.");
+    if (file.size > 15 * 1024 * 1024) {
+      showToast("Ukuran gambar maksimal adalah 15MB.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target.result;
-      setFormData((prev) => ({
-        ...prev,
-        image: dataUrl,
-      }));
-      showToast("Foto tempat lokasi berhasil diunggah!");
-    };
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await compressImageToDataUrl(file, {
+        maxWidth: 1280,
+        maxHeight: 1280,
+        quality: 0.82,
+        maxBytes: 280 * 1024,
+      });
+      if (dataUrl) {
+        setFormData((prev) => ({
+          ...prev,
+          image: dataUrl,
+        }));
+        showToast("Foto tempat lokasi berhasil diunggah & dioptimalkan!");
+      }
+    } catch (err) {
+      showToast("Gagal memproses foto lokasi. Coba file lain.");
+    }
   };
 
   const handleOpenAdd = () => {
@@ -213,31 +226,32 @@ export default function CabangPage() {
       status: formData.status || "Aktif",
     };
 
+    const sizeCheck = validateVercelPayloadSize(payload);
+    if (!sizeCheck.ok) {
+      showToast(sizeCheck.message);
+      return;
+    }
+
     try {
       const res = await fetch("/api/branches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
-      if (result.success && result.data) {
-        const updated = [result.data, ...branches];
+      const parsed = await parseApiResponse(res, "Gagal menyimpan cabang ke database");
+      if (parsed.ok && parsed.data?.data) {
+        const updated = [parsed.data.data, ...branches];
         setBranches(updated);
         saveBranches(updated);
         setShowAddModal(false);
-        showToast(`Cabang "${result.data.name}" berhasil disimpan ke Database!`);
+        showToast(`Cabang "${parsed.data.data.name}" berhasil disimpan ke Database!`);
         return;
       }
+      showToast(parsed.error || "Gagal menyimpan cabang ke database.");
     } catch (err) {
-      console.warn("Gagal simpan cabang ke API:", err);
+      console.error("Gagal simpan cabang ke API:", err);
+      showToast("Koneksi ke server gagal. Cabang belum tersimpan ke Database.");
     }
-
-    const fallbackBranch = { id: Date.now(), ...payload };
-    const updated = [fallbackBranch, ...branches];
-    setBranches(updated);
-    saveBranches(updated);
-    setShowAddModal(false);
-    showToast(`Cabang "${fallbackBranch.name}" berhasil ditambahkan!`);
   };
 
   const handleSaveEdit = async (e) => {
@@ -256,16 +270,22 @@ export default function CabangPage() {
       status: formData.status,
     };
 
+    const sizeCheck = validateVercelPayloadSize(payload);
+    if (!sizeCheck.ok) {
+      showToast(sizeCheck.message);
+      return;
+    }
+
     try {
       const res = await fetch("/api/branches", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
-      if (result.success && result.data) {
+      const parsed = await parseApiResponse(res, "Gagal memperbarui cabang di database");
+      if (parsed.ok && parsed.data?.data) {
         const updated = branches.map((item) =>
-          item.id === selectedBranch.id ? { ...item, ...result.data } : item
+          item.id === selectedBranch.id ? { ...item, ...parsed.data.data } : item
         );
         setBranches(updated);
         saveBranches(updated);
@@ -273,17 +293,11 @@ export default function CabangPage() {
         showToast(`Cabang "${formData.name}" berhasil diperbarui di Database!`);
         return;
       }
+      showToast(parsed.error || "Gagal memperbarui cabang di database.");
     } catch (err) {
-      console.warn("Gagal update cabang ke API:", err);
+      console.error("Gagal update cabang ke API:", err);
+      showToast("Koneksi ke server gagal. Perubahan cabang belum tersimpan ke Database.");
     }
-
-    const updated = branches.map((item) =>
-      item.id === selectedBranch.id ? { ...item, ...payload } : item
-    );
-    setBranches(updated);
-    saveBranches(updated);
-    setShowEditModal(false);
-    showToast(`Cabang "${formData.name}" berhasil diperbarui!`);
   };
 
   const handleConfirmDelete = async () => {

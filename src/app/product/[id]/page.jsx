@@ -1,6 +1,6 @@
 import ProductDetail from "../../../views/ProductDetail";
-import { INITIAL_PRODUCTS } from "@/lib/data";
 import prisma from "@/lib/prisma";
+import { toProductImageUrls } from "@/lib/productImageUrl";
 
 export const revalidate = 180;
 export const dynamicParams = true;
@@ -9,24 +9,26 @@ export async function generateMetadata({ params }) {
   const resolvedParams = await params;
   const productId = Number(resolvedParams?.id);
 
-  let product = INITIAL_PRODUCTS.find((p) => p.id === productId);
+  let product = null;
 
-  try {
-    const dbProduct = await prisma.product.findUnique({
-      where: { id: productId },
-    });
-    if (dbProduct) {
-      product = {
-        ...dbProduct,
-        images: Array.isArray(dbProduct.images)
-          ? dbProduct.images
-          : typeof dbProduct.images === "string"
-          ? JSON.parse(dbProduct.images)
-          : [],
-      };
+  if (!isNaN(productId)) {
+    try {
+      const dbProduct = await prisma.product.findUnique({
+        where: { id: productId },
+      });
+      if (dbProduct) {
+        product = toProductImageUrls({
+          ...dbProduct,
+          images: Array.isArray(dbProduct.images)
+            ? dbProduct.images
+            : typeof dbProduct.images === "string"
+            ? JSON.parse(dbProduct.images)
+            : [],
+        });
+      }
+    } catch (e) {
+      // Abaikan jika database offline saat build
     }
-  } catch (e) {
-    // Gunakan fallback static data jika database offline saat build
   }
 
   if (!product) {

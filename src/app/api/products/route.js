@@ -173,6 +173,8 @@ export async function POST(request) {
     try {
       revalidatePath("/");
       revalidatePath("/catalog");
+      revalidatePath(`/product/${product.id}`);
+      revalidatePath("/sitemap.xml");
     } catch (e) {
       console.warn("Revalidate warning:", e);
     }
@@ -246,6 +248,8 @@ export async function PUT(request) {
     try {
       revalidatePath("/");
       revalidatePath("/catalog");
+      revalidatePath(`/product/${updated.id}`);
+      revalidatePath("/sitemap.xml");
     } catch (e) {
       console.warn("Revalidate warning:", e);
     }
@@ -295,6 +299,8 @@ export async function DELETE(request) {
     try {
       revalidatePath("/");
       revalidatePath("/catalog");
+      revalidatePath(`/product/${deleted.id}`);
+      revalidatePath("/sitemap.xml");
     } catch (e) {
       console.warn("Revalidate warning:", e);
     }

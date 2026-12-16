@@ -13,6 +13,11 @@ import {
   isVideoMedia,
 } from "@/lib/portfolioStore";
 import {
+  compressImageToDataUrl,
+  validateVercelPayloadSize,
+  parseApiResponse,
+} from "@/lib/imageUpload";
+import {
   FiPlus,
   FiImage,
   FiEdit2,
@@ -45,7 +50,7 @@ export default function PortfolioPage() {
   const fetchPortfoliosFromDB = async (showNotification = false) => {
     setIsSyncing(true);
     try {
-      const res = await fetch("/api/portfolios");
+      const res = await fetch("/api/portfolios", { cache: "no-store" });
       const json = await res.json();
       if (json.success && Array.isArray(json.data) && json.data.length > 0) {
         setPortfolios(json.data);
@@ -114,8 +119,8 @@ export default function PortfolioPage() {
     setTimeout(() => setToastMessage(""), 3500);
   };
 
-  // Handle Single / Cover Photo Upload
-  const handleMediaUpload = (e) => {
+  // Handle Single / Cover Photo Upload (Auto-Compress Image)
+  const handleMediaUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -123,60 +128,86 @@ export default function PortfolioPage() {
     const isImage = file.type.startsWith("image/");
 
     if (!isVideo && !isImage) {
-      alert("Silakan pilih file foto (JPG, PNG, WEBP) atau video (MP4, WebM).");
+      showToast("Silakan pilih file foto (JPG, PNG, WEBP) atau video (MP4, WebM).");
       return;
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      alert("Ukuran file maksimal adalah 50MB.");
+    if (isVideo && file.size > 3.5 * 1024 * 1024) {
+      showToast("Ukuran video maksimal 3,5MB agar bisa disimpan di Vercel. Gunakan link URL video jika lebih besar.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target.result;
-      setFormData((prev) => {
-        const existingImages = Array.isArray(prev.images) ? prev.images : [];
-        const newImages = existingImages.includes(dataUrl)
-          ? existingImages
-          : [dataUrl, ...existingImages];
+    if (file.size > 25 * 1024 * 1024) {
+      showToast("Ukuran file maksimal adalah 25MB.");
+      return;
+    }
 
-        return {
-          ...prev,
-          image: dataUrl,
-          images: newImages,
-          mediaType: isVideo ? "video" : "image",
-          mediaFileName: file.name,
-        };
+    try {
+      const dataUrl = await compressImageToDataUrl(file, {
+        maxWidth: 1280,
+        maxHeight: 1280,
+        quality: 0.82,
+        maxBytes: 280 * 1024,
       });
-    };
-    reader.readAsDataURL(file);
+      if (dataUrl) {
+        setFormData((prev) => {
+          const existingImages = Array.isArray(prev.images) ? prev.images : [];
+          const newImages = existingImages.includes(dataUrl)
+            ? existingImages
+            : [dataUrl, ...existingImages];
+
+          return {
+            ...prev,
+            image: dataUrl,
+            images: newImages,
+            mediaType: isVideo ? "video" : "image",
+            mediaFileName: file.name,
+          };
+        });
+      }
+    } catch (err) {
+      showToast(`Gagal memproses file ${file.name}.`);
+    }
   };
 
-  // Handle Multi-file upload for Gallery
-  const handleGalleryUpload = (e) => {
+  // Handle Multi-file upload for Gallery (Auto-Compress Images)
+  const handleGalleryUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-
-    files.forEach((file) => {
-      if (file.size > 50 * 1024 * 1024) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const dataUrl = ev.target.result;
-        setFormData((prev) => {
-          const currentList = Array.isArray(prev.images) ? prev.images : [];
-          if (!currentList.includes(dataUrl)) {
-            return {
-              ...prev,
-              images: [...currentList, dataUrl],
-            };
-          }
-          return prev;
-        });
-      };
-      reader.readAsDataURL(file);
-    });
     e.target.value = "";
+
+    for (const file of files) {
+      if (file.size > 25 * 1024 * 1024) {
+        showToast(`File ${file.name} melebihi batas 25MB.`);
+        continue;
+      }
+      if (file.type.startsWith("video/") && file.size > 3.5 * 1024 * 1024) {
+        showToast(`Video ${file.name} terlalu besar (>3,5MB) untuk upload langsung di Vercel.`);
+        continue;
+      }
+      try {
+        const dataUrl = await compressImageToDataUrl(file, {
+          maxWidth: 1280,
+          maxHeight: 1280,
+          quality: 0.82,
+          maxBytes: 280 * 1024,
+        });
+        if (dataUrl) {
+          setFormData((prev) => {
+            const currentList = Array.isArray(prev.images) ? prev.images : [];
+            if (!currentList.includes(dataUrl)) {
+              return {
+                ...prev,
+                images: [...currentList, dataUrl],
+              };
+            }
+            return prev;
+          });
+        }
+      } catch (err) {
+        showToast(`Gagal memproses foto ${file.name}.`);
+      }
+    }
   };
 
   // Add URL to Gallery
@@ -304,29 +335,31 @@ export default function PortfolioPage() {
       description: formData.description || "Dokumentasi pengerjaan karpet profesional Rumah Indah Carpet.",
     };
 
+    const sizeCheck = validateVercelPayloadSize(payload);
+    if (!sizeCheck.ok) {
+      showToast(sizeCheck.message);
+      return;
+    }
+
     try {
       const res = await fetch("/api/portfolios", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
-      if (result.success && result.data) {
-        const updated = [result.data, ...portfolios];
+      const parsed = await parseApiResponse(res, "Gagal menyimpan portofolio ke database");
+      if (parsed.ok && parsed.data?.data) {
+        const updated = [parsed.data.data, ...portfolios];
         updatePortfoliosAndPersist(updated);
         setShowAddModal(false);
-        showToast(`Portofolio "${result.data.title}" berhasil disimpan ke Database!`);
+        showToast(`Portofolio "${parsed.data.data.title}" berhasil disimpan ke Database!`);
         return;
       }
+      showToast(parsed.error || "Gagal menyimpan portofolio ke database.");
     } catch (err) {
-      console.warn("Gagal simpan portofolio ke API:", err);
+      console.error("Gagal simpan portofolio ke API:", err);
+      showToast("Koneksi ke server gagal. Portofolio belum tersimpan ke Database.");
     }
-
-    const newItem = { id: Date.now(), ...payload };
-    const updated = [newItem, ...portfolios];
-    updatePortfoliosAndPersist(updated);
-    setShowAddModal(false);
-    showToast(`Portofolio "${newItem.title}" berhasil ditambahkan!`);
   };
 
   const handleSaveEdit = async (e) => {
@@ -357,32 +390,33 @@ export default function PortfolioPage() {
       description: formData.description,
     };
 
+    const sizeCheck = validateVercelPayloadSize(payload);
+    if (!sizeCheck.ok) {
+      showToast(sizeCheck.message);
+      return;
+    }
+
     try {
       const res = await fetch("/api/portfolios", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
-      if (result.success && result.data) {
+      const parsed = await parseApiResponse(res, "Gagal memperbarui portofolio di database");
+      if (parsed.ok && parsed.data?.data) {
         const updated = portfolios.map((item) =>
-          item.id === selectedItem.id ? { ...item, ...result.data } : item
+          item.id === selectedItem.id ? { ...item, ...parsed.data.data } : item
         );
         updatePortfoliosAndPersist(updated);
         setShowEditModal(false);
         showToast(`Portofolio "${formData.title}" berhasil diperbarui di Database!`);
         return;
       }
+      showToast(parsed.error || "Gagal memperbarui portofolio di database.");
     } catch (err) {
-      console.warn("Gagal update portofolio ke API:", err);
+      console.error("Gagal update portofolio ke API:", err);
+      showToast("Koneksi ke server gagal. Perubahan portofolio belum tersimpan ke Database.");
     }
-
-    const updated = portfolios.map((item) =>
-      item.id === selectedItem.id ? { ...item, ...payload } : item
-    );
-    updatePortfoliosAndPersist(updated);
-    setShowEditModal(false);
-    showToast(`Portofolio "${formData.title}" berhasil diperbarui!`);
   };
 
   const handleConfirmDelete = async () => {

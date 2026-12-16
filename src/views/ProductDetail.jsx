@@ -67,7 +67,7 @@ export default function ProductDetail() {
 
     // 2. Fetch specific product by ID from Prisma database API
     if (id) {
-      fetch(`/api/products/${id}`)
+      fetch(`/api/products/${id}`, { cache: "no-store" })
         .then((res) => res.json())
         .then((json) => {
           if (json.success && json.data) {

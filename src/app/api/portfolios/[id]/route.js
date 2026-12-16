@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
+import { toPortfolioImageUrls, resolvePortfolioImagesForSave } from "@/lib/portfolioImageUrl";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request, { params }) {
   try {
@@ -16,10 +20,10 @@ export async function GET(request, { params }) {
     }
 
     return NextResponse.json(
-      { success: true, data: portfolio },
+      { success: true, data: toPortfolioImageUrls(portfolio) },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
@@ -37,12 +41,32 @@ export async function PUT(request, { params }) {
     const { id } = await params;
     const body = await request.json();
 
+    const updateData = { ...body };
+    if (body.image !== undefined || Array.isArray(body.images)) {
+      const existing = await prisma.portfolio.findUnique({
+        where: { id: Number(id) },
+        select: { image: true, images: true },
+      });
+      const resolved = resolvePortfolioImagesForSave(body.image, body.images, existing, id);
+      if (resolved.image) updateData.image = resolved.image;
+      if (resolved.images !== undefined) updateData.images = resolved.images;
+    }
+
     const updated = await prisma.portfolio.update({
       where: { id: Number(id) },
-      data: body,
+      data: updateData,
     });
 
-    return NextResponse.json({ success: true, data: updated });
+    try {
+      revalidatePath("/");
+      revalidatePath("/portofolio");
+      revalidatePath(`/portfolio/${id}`);
+      revalidatePath("/sitemap.xml");
+    } catch (e) {
+      console.warn("Revalidate portfolio update warning:", e);
+    }
+
+    return NextResponse.json({ success: true, data: toPortfolioImageUrls(updated) });
   } catch (error) {
     console.error("Error updating portfolio by ID:", error);
     return NextResponse.json(
@@ -58,6 +82,15 @@ export async function DELETE(request, { params }) {
     await prisma.portfolio.delete({
       where: { id: Number(id) },
     });
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/portofolio");
+      revalidatePath(`/portfolio/${id}`);
+      revalidatePath("/sitemap.xml");
+    } catch (e) {
+      console.warn("Revalidate portfolio delete warning:", e);
+    }
 
     return NextResponse.json({ success: true, message: "Portofolio berhasil dihapus" });
   } catch (error) {

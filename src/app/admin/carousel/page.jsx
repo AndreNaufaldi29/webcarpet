@@ -16,6 +16,11 @@ import {
   DEFAULT_CAROUSEL_SETTINGS,
 } from "@/lib/carouselStore";
 import {
+  compressImageToDataUrl,
+  validateVercelPayloadSize,
+  parseApiResponse,
+} from "@/lib/imageUpload";
+import {
   FiPlus,
   FiEdit2,
   FiTrash2,
@@ -94,8 +99,8 @@ export default function CarouselAdminPage() {
     setTimeout(() => setToastMessage(""), 3500);
   };
 
-  // Process & Validate Image File
-  const processImageFile = (file) => {
+  // Process, Validate & Auto-Compress Image File
+  const processImageFile = async (file) => {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
@@ -108,18 +113,23 @@ export default function CarouselAdminPage() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, {
+        maxWidth: 1600,
+        maxHeight: 1200,
+        quality: 0.84,
+        maxBytes: 420 * 1024,
+      });
       if (dataUrl) {
         setFormData((prev) => ({
           ...prev,
           image: dataUrl,
         }));
-        showToast("Foto banner berhasil diunggah!");
+        showToast("Foto banner berhasil diunggah & dioptimalkan!");
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      showToast("Gagal memproses foto banner. Coba file lain.");
+    }
   };
 
   // Handle Single Image File Upload for Banner
@@ -260,26 +270,33 @@ export default function CarouselAdminPage() {
       status: formData.status || "Aktif",
     };
 
+    const sizeCheck = validateVercelPayloadSize(payload);
+    if (!sizeCheck.ok) {
+      setIsSubmitting(false);
+      showToast(sizeCheck.message);
+      return;
+    }
+
     try {
       const res = await fetch("/api/carousel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
-      if (res.ok && result.success && result.data) {
-        const updated = [...slides, result.data].sort((a, b) => (a.order || 0) - (b.order || 0));
+      const parsed = await parseApiResponse(res, "Gagal menyimpan slide ke database.");
+      if (parsed.ok && parsed.data?.data) {
+        const updated = [...slides, parsed.data.data].sort((a, b) => (a.order || 0) - (b.order || 0));
         setSlides(updated);
         saveSlides(updated);
         setShowAddModal(false);
-        showToast(`Slide "${result.data.title}" berhasil disimpan ke Database!`);
+        showToast(`Slide "${parsed.data.data.title}" berhasil disimpan ke Database!`);
         return;
       } else {
-        showToast(result.error || "Gagal menyimpan slide ke database.");
+        showToast(parsed.error || "Gagal menyimpan slide ke database.");
       }
     } catch (err) {
       console.error("Gagal simpan slide ke API:", err);
-      showToast("Terjadi kesalahan saat menyimpan slide.");
+      showToast("Terjadi kesalahan koneksi saat menyimpan slide.");
     } finally {
       setIsSubmitting(false);
     }
@@ -310,16 +327,23 @@ export default function CarouselAdminPage() {
       status: formData.status,
     };
 
+    const sizeCheck = validateVercelPayloadSize(payload);
+    if (!sizeCheck.ok) {
+      setIsSubmitting(false);
+      showToast(sizeCheck.message);
+      return;
+    }
+
     try {
       const res = await fetch("/api/carousel", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
-      if (res.ok && result.success && result.data) {
+      const parsed = await parseApiResponse(res, "Gagal memperbarui slide di database.");
+      if (parsed.ok && parsed.data?.data) {
         const updated = slides
-          .map((item) => (item.id === selectedSlide.id ? { ...item, ...result.data } : item))
+          .map((item) => (item.id === selectedSlide.id ? { ...item, ...parsed.data.data } : item))
           .sort((a, b) => (a.order || 0) - (b.order || 0));
         setSlides(updated);
         saveSlides(updated);
@@ -327,7 +351,7 @@ export default function CarouselAdminPage() {
         showToast(`Slide "${formData.title}" berhasil diperbarui di Database!`);
         return;
       } else {
-        showToast(result.error || "Gagal memperbarui slide di database.");
+        showToast(parsed.error || "Gagal memperbarui slide di database.");
       }
     } catch (err) {
       console.error("Gagal update slide ke API:", err);

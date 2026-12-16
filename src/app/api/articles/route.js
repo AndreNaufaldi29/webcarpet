@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
-import { ARTICLES } from "@/lib/blogData";
+
+export const dynamic = "force-dynamic";
 
 const slugify = (text = "") => {
   return text
@@ -47,27 +49,9 @@ export async function GET(request) {
     }
 
     if (!dbSuccess) {
-      // Fallback to in-memory ARTICLES only when database is unreachable
-      let filtered = [...ARTICLES];
-      if (category && category !== "Semua") {
-        filtered = filtered.filter((a) => a.category === category);
-      }
-      if (search) {
-        const q = search.toLowerCase();
-        filtered = filtered.filter(
-          (a) =>
-            a.title.toLowerCase().includes(q) ||
-            a.excerpt.toLowerCase().includes(q) ||
-            a.content.toLowerCase().includes(q)
-        );
-      }
       return NextResponse.json(
-        { success: true, data: filtered, isFallback: true },
-        {
-          headers: {
-            "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
-          },
-        }
+        { success: false, error: "Gagal mengambil data artikel dari database", data: [] },
+        { status: 500 }
       );
     }
 
@@ -82,7 +66,7 @@ export async function GET(request) {
   } catch (error) {
     console.error("Error fetching articles:", error);
     return NextResponse.json(
-      { success: false, error: "Gagal mengambil data artikel dari database", data: ARTICLES },
+      { success: false, error: "Gagal mengambil data artikel dari database", data: [] },
       { status: 500 }
     );
   }
@@ -179,6 +163,14 @@ export async function POST(request) {
       console.warn("Log article create error:", e);
     }
 
+    try {
+      revalidatePath("/blog");
+      if (article.slug) revalidatePath(`/blog/${article.slug}`);
+      revalidatePath("/sitemap.xml");
+    } catch (e) {
+      console.warn("Revalidate article create warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: article }, { status: 201 });
   } catch (error) {
     console.error("Error creating article:", error);
@@ -266,6 +258,14 @@ export async function PUT(request) {
       console.warn("Log article update error:", e);
     }
 
+    try {
+      revalidatePath("/blog");
+      if (updated.slug) revalidatePath(`/blog/${updated.slug}`);
+      revalidatePath("/sitemap.xml");
+    } catch (e) {
+      console.warn("Revalidate article update warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error("Error updating article:", error);
@@ -307,6 +307,14 @@ export async function DELETE(request) {
       });
     } catch (e) {
       console.warn("Log article delete error:", e);
+    }
+
+    try {
+      revalidatePath("/blog");
+      if (deleted.slug) revalidatePath(`/blog/${deleted.slug}`);
+      revalidatePath("/sitemap.xml");
+    } catch (e) {
+      console.warn("Revalidate article delete warning:", e);
     }
 
     return NextResponse.json({ success: true, message: "Artikel berhasil dihapus dari database" });

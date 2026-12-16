@@ -32,13 +32,16 @@ export async function GET(request, { params }) {
 
       const contentType = match[1] || "image/jpeg";
       const buffer = Buffer.from(match[2], "base64");
+      const hasVersion = Boolean(new URL(request.url).searchParams.get("v"));
 
       return new NextResponse(buffer, {
         status: 200,
         headers: {
           "Content-Type": contentType,
           "Content-Length": String(buffer.length),
-          "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+          "Cache-Control": hasVersion
+            ? "public, max-age=31536000, s-maxage=31536000, immutable"
+            : "public, max-age=60, s-maxage=120, stale-while-revalidate=300",
         },
       });
     }

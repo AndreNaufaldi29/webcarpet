@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request, { params }) {
   try {
@@ -15,7 +18,14 @@ export async function GET(request, { params }) {
       );
     }
 
-    return NextResponse.json({ success: true, data: branch });
+    return NextResponse.json(
+      { success: true, data: branch },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
+        },
+      }
+    );
   } catch (error) {
     console.error("Error fetching branch:", error);
     return NextResponse.json(
@@ -35,6 +45,13 @@ export async function PUT(request, { params }) {
       data: body,
     });
 
+    try {
+      revalidatePath("/cabang");
+      revalidatePath("/");
+    } catch (e) {
+      console.warn("Revalidate branch update warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: branch });
   } catch (error) {
     console.error("Error updating branch:", error);
@@ -51,6 +68,13 @@ export async function DELETE(request, { params }) {
     await prisma.branch.delete({
       where: { id: Number(id) },
     });
+
+    try {
+      revalidatePath("/cabang");
+      revalidatePath("/");
+    } catch (e) {
+      console.warn("Revalidate branch delete warning:", e);
+    }
 
     return NextResponse.json({
       success: true,

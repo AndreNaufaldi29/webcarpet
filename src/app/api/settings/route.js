@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -54,7 +57,7 @@ export async function GET() {
       { success: true, data: setting },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
@@ -177,6 +180,12 @@ export async function POST(request) {
       },
     });
 
+    try {
+      revalidatePath("/", "layout");
+    } catch (e) {
+      console.warn("Revalidate settings save warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: setting });
   } catch (error) {
     console.error("Error saving settings:", error);
@@ -214,6 +223,12 @@ export async function DELETE(request) {
           robotsIndex: "index, follow",
         },
       });
+
+      try {
+        revalidatePath("/", "layout");
+      } catch (e) {
+        console.warn("Revalidate settings delete warning:", e);
+      }
 
       return NextResponse.json({
         success: true,

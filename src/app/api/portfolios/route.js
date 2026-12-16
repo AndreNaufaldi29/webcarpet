@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
+import { toPortfolioImageUrls, resolvePortfolioImagesForSave } from "@/lib/portfolioImageUrl";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
@@ -25,10 +29,10 @@ export async function GET(request) {
     });
 
     return NextResponse.json(
-      { success: true, data: portfolios },
+      { success: true, data: portfolios.map(toPortfolioImageUrls) },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
@@ -120,7 +124,19 @@ export async function POST(request) {
       console.warn("Log portfolio create error:", e);
     }
 
-    return NextResponse.json({ success: true, data: portfolio }, { status: 201 });
+    try {
+      revalidatePath("/");
+      revalidatePath("/portofolio");
+      revalidatePath(`/portfolio/${portfolio.id}`);
+      revalidatePath("/sitemap.xml");
+    } catch (e) {
+      console.warn("Revalidate portfolio create warning:", e);
+    }
+
+    return NextResponse.json(
+      { success: true, data: toPortfolioImageUrls(portfolio) },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Error creating portfolio:", error);
     return NextResponse.json(
@@ -149,8 +165,15 @@ export async function PUT(request) {
     if (area !== undefined) updateData.area = area.trim();
     if (duration !== undefined) updateData.duration = duration.trim();
     if (date !== undefined) updateData.date = date.trim();
-    if (image) updateData.image = image;
-    if (images !== undefined && Array.isArray(images)) updateData.images = images;
+    if (image !== undefined || Array.isArray(images)) {
+      const existing = await prisma.portfolio.findUnique({
+        where: { id: Number(id) },
+        select: { image: true, images: true },
+      });
+      const resolved = resolvePortfolioImagesForSave(image, images, existing, id);
+      if (resolved.image) updateData.image = resolved.image;
+      if (resolved.images !== undefined) updateData.images = resolved.images;
+    }
     if (mediaType) updateData.mediaType = mediaType;
     if (description !== undefined) updateData.description = description.trim();
 
@@ -158,6 +181,15 @@ export async function PUT(request) {
       where: { id: Number(id) },
       data: updateData,
     });
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/portofolio");
+      revalidatePath(`/portfolio/${updated.id}`);
+      revalidatePath("/sitemap.xml");
+    } catch (e) {
+      console.warn("Revalidate portfolio update warning:", e);
+    }
 
     try {
       await prisma.adminLog.create({
@@ -172,7 +204,7 @@ export async function PUT(request) {
       console.warn("Log portfolio update error:", e);
     }
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({ success: true, data: toPortfolioImageUrls(updated) });
   } catch (error) {
     console.error("Error updating portfolio:", error);
     return NextResponse.json(
@@ -209,6 +241,15 @@ export async function DELETE(request) {
       });
     } catch (e) {
       console.warn("Log portfolio delete error:", e);
+    }
+
+    try {
+      revalidatePath("/");
+      revalidatePath("/portofolio");
+      revalidatePath(`/portfolio/${deleted.id}`);
+      revalidatePath("/sitemap.xml");
+    } catch (e) {
+      console.warn("Revalidate portfolio delete warning:", e);
     }
 
     return NextResponse.json({ success: true, message: "Portofolio berhasil dihapus dari database" });

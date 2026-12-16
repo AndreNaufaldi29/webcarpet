@@ -1,5 +1,6 @@
 // Store terpusat untuk Manajemen Produk AB Carpet (Database Prisma + Local Cache + Realtime Sync)
 import { syncCategoriesFromDatabase } from "@/lib/categoryStore";
+import { validateVercelPayloadSize, parseApiResponse } from "@/lib/imageUpload";
 
 export const DEFAULT_PRODUCTS = [
   {
@@ -206,14 +207,14 @@ export function saveProducts(products) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
-    window.dispatchEvent(
-      new CustomEvent("abcarpet:products_updated", {
-        detail: products,
-      })
-    );
   } catch (error) {
-    console.error("Gagal menyimpan data produk:", error);
+    console.warn("Gagal menyimpan cache produk ke localStorage:", error);
   }
+  window.dispatchEvent(
+    new CustomEvent("abcarpet:products_updated", {
+      detail: products,
+    })
+  );
 }
 
 /**
@@ -342,71 +343,51 @@ export async function addProduct({
     specifications: defaultSpecs,
   };
 
-  try {
-    const res = await fetch("/api/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const result = await res.json();
-    if (result.success && result.data) {
-      const updated = [result.data, ...current];
-      saveProducts(updated);
-      syncCategoriesFromDatabase(true).catch(() => {});
-      return result.data;
-    }
-  } catch (err) {
-    console.warn("Simpan produk ke API gagal, fallback lokal:", err);
+  const sizeCheck = validateVercelPayloadSize(payload);
+  if (!sizeCheck.ok) {
+    throw new Error(sizeCheck.message);
   }
 
-  // Fallback lokal
-  const nextId =
-    current.length > 0
-      ? Math.max(...current.map((item) => Number(item.id) || 0)) + 1
-      : 1;
-  const newProduct = { ...payload, id: nextId };
-  const updated = [newProduct, ...current];
+  const res = await fetch("/api/products", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const parsed = await parseApiResponse(res, "Gagal menyimpan produk ke database");
+  if (!parsed.ok || !parsed.data?.data) {
+    throw new Error(parsed.error || "Gagal menyimpan produk ke database");
+  }
+
+  const updated = [parsed.data.data, ...current];
   saveProducts(updated);
-  return newProduct;
+  syncCategoriesFromDatabase(true).catch(() => {});
+  return parsed.data.data;
 }
 
 export async function updateProduct(id, updatedFields) {
   const current = getStoredProducts();
   const numId = Number(id);
 
-  try {
-    const res = await fetch(`/api/products/${numId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updatedFields),
-    });
-    const result = await res.json();
-    if (result.success && result.data) {
-      const updated = current.map((item) =>
-        item.id === numId ? { ...item, ...result.data } : item
-      );
-      saveProducts(updated);
-      syncCategoriesFromDatabase(true).catch(() => {});
-      return updated;
-    }
-  } catch (err) {
-    console.warn("Update produk ke API gagal, fallback lokal:", err);
+  const sizeCheck = validateVercelPayloadSize(updatedFields);
+  if (!sizeCheck.ok) {
+    throw new Error(sizeCheck.message);
   }
 
-  const updated = current.map((item) => {
-    if (item.id === numId) {
-      return {
-        ...item,
-        ...updatedFields,
-        stock:
-          updatedFields.stock !== undefined
-            ? Number(updatedFields.stock)
-            : item.stock,
-      };
-    }
-    return item;
+  const res = await fetch(`/api/products/${numId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updatedFields),
   });
+  const parsed = await parseApiResponse(res, "Gagal memperbarui produk di database");
+  if (!parsed.ok || !parsed.data?.data) {
+    throw new Error(parsed.error || "Gagal memperbarui produk di database");
+  }
+
+  const updated = current.map((item) =>
+    item.id === numId ? { ...item, ...parsed.data.data } : item
+  );
   saveProducts(updated);
+  syncCategoriesFromDatabase(true).catch(() => {});
   return updated;
 }
 

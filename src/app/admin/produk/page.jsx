@@ -19,6 +19,7 @@ import {
   subscribeCategories,
   syncCategoriesFromDatabase,
 } from "@/lib/categoryStore";
+import { compressImageToDataUrl } from "@/lib/imageUpload";
 
 import {
   Search,
@@ -204,35 +205,50 @@ export default function ProductsPage() {
   };
 
   const handleToggleStatus = async (product) => {
-    await toggleProductStatus(product.id);
-    const nextStatus = product.status === "Aktif" ? "Nonaktif" : "Aktif";
-    showToast(`Status produk "${product.name}" diubah menjadi ${nextStatus}!`);
+    try {
+      await toggleProductStatus(product.id);
+      const nextStatus = product.status === "Aktif" ? "Nonaktif" : "Aktif";
+      showToast(`Status produk "${product.name}" diubah menjadi ${nextStatus}!`);
+    } catch (err) {
+      showToast(err?.message || "Gagal mengubah status produk di database.");
+    }
     setActiveDropdownId(null);
   };
 
-  const handleImageFileUpload = (e) => {
+  const handleImageFileUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
+    e.target.value = "";
 
-    files.forEach((file) => {
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) {
+        showToast(`File ${file.name} bukan format gambar yang didukung.`);
+        continue;
+      }
       if (file.size > 25 * 1024 * 1024) {
         showToast(`File ${file.name} melebihi batas 25MB`);
-        return;
+        continue;
       }
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const dataUrl = event.target.result;
-        setFormData((prev) => {
-          const currentList = Array.isArray(prev.images) ? prev.images : [];
-          if (!currentList.includes(dataUrl)) {
-            return { ...prev, images: [...currentList, dataUrl] };
-          }
-          return prev;
+      try {
+        const dataUrl = await compressImageToDataUrl(file, {
+          maxWidth: 1280,
+          maxHeight: 1280,
+          quality: 0.82,
+          maxBytes: 280 * 1024,
         });
-      };
-      reader.readAsDataURL(file);
-    });
-    e.target.value = "";
+        if (dataUrl) {
+          setFormData((prev) => {
+            const currentList = Array.isArray(prev.images) ? prev.images : [];
+            if (!currentList.includes(dataUrl)) {
+              return { ...prev, images: [...currentList, dataUrl] };
+            }
+            return prev;
+          });
+        }
+      } catch (err) {
+        showToast(`Gagal memproses foto ${file.name}.`);
+      }
+    }
   };
 
   const handleAddImageUrl = () => {
@@ -280,32 +296,36 @@ export default function ProductsPage() {
         ? formData.images
         : ["https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1200"];
 
-    const newProd = await addProduct({
-      name: formData.name,
-      category: formData.category,
-      stock: 10,
-      status: formData.status,
-      rating: Number(formData.rating) || 5,
-      description: formData.description,
-      images: finalImages,
-      isFeatured: Boolean(formData.isFeatured),
-      isNew: Boolean(formData.isNew),
-      specifications: {
-        Material: formData.material,
-        Ketebalan: formData.thickness,
-        Warna: formData.color,
-        Garansi: formData.warranty,
-        Ukuran: formData.size,
-      },
-    });
+    try {
+      const newProd = await addProduct({
+        name: formData.name,
+        category: formData.category,
+        stock: 10,
+        status: formData.status,
+        rating: Number(formData.rating) || 5,
+        description: formData.description,
+        images: finalImages,
+        isFeatured: Boolean(formData.isFeatured),
+        isNew: Boolean(formData.isNew),
+        specifications: {
+          Material: formData.material,
+          Ketebalan: formData.thickness,
+          Warna: formData.color,
+          Garansi: formData.warranty,
+          Ukuran: formData.size,
+        },
+      });
 
-    const dbCategories = await syncCategoriesFromDatabase(true);
-    if (Array.isArray(dbCategories)) {
-      setCategoriesList(dbCategories);
+      const dbCategories = await syncCategoriesFromDatabase(true);
+      if (Array.isArray(dbCategories)) {
+        setCategoriesList(dbCategories);
+      }
+
+      setShowAddModal(false);
+      showToast(`Produk "${newProd.name}" berhasil disimpan ke Database!`);
+    } catch (err) {
+      showToast(err?.message || "Gagal menyimpan produk ke Database. Coba lagi.");
     }
-
-    setShowAddModal(false);
-    showToast(`Produk "${newProd.name}" berhasil disimpan ke Database!`);
   };
 
   /* =====================================================
@@ -322,32 +342,36 @@ export default function ProductsPage() {
         ? selectedProduct.images
         : ["https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1200"];
 
-    await updateProduct(selectedProduct.id, {
-      name: formData.name,
-      category: formData.category,
-      stock: selectedProduct.stock !== undefined ? selectedProduct.stock : 10,
-      status: formData.status,
-      rating: Number(formData.rating) || 5,
-      description: formData.description,
-      images: finalImages,
-      isFeatured: Boolean(formData.isFeatured),
-      isNew: Boolean(formData.isNew),
-      specifications: {
-        Material: formData.material,
-        Ketebalan: formData.thickness,
-        Warna: formData.color,
-        Garansi: formData.warranty,
-        Ukuran: formData.size,
-      },
-    });
+    try {
+      await updateProduct(selectedProduct.id, {
+        name: formData.name,
+        category: formData.category,
+        stock: selectedProduct.stock !== undefined ? selectedProduct.stock : 10,
+        status: formData.status,
+        rating: Number(formData.rating) || 5,
+        description: formData.description,
+        images: finalImages,
+        isFeatured: Boolean(formData.isFeatured),
+        isNew: Boolean(formData.isNew),
+        specifications: {
+          Material: formData.material,
+          Ketebalan: formData.thickness,
+          Warna: formData.color,
+          Garansi: formData.warranty,
+          Ukuran: formData.size,
+        },
+      });
 
-    const dbCategories = await syncCategoriesFromDatabase(true);
-    if (Array.isArray(dbCategories)) {
-      setCategoriesList(dbCategories);
+      const dbCategories = await syncCategoriesFromDatabase(true);
+      if (Array.isArray(dbCategories)) {
+        setCategoriesList(dbCategories);
+      }
+
+      setShowEditModal(false);
+      showToast(`Produk "${formData.name}" berhasil diperbarui di Database!`);
+    } catch (err) {
+      showToast(err?.message || "Gagal memperbarui produk di Database. Coba lagi.");
     }
-
-    setShowEditModal(false);
-    showToast(`Produk "${formData.name}" berhasil diperbarui di Database!`);
   };
 
   /* =====================================================

@@ -9,8 +9,12 @@ import {
   saveArticles,
   subscribeArticles,
   syncArticlesFromDatabase,
-  BLOG_CATEGORIES,
 } from "@/lib/blogStore";
+import {
+  compressImageToDataUrl,
+  validateVercelPayloadSize,
+  parseApiResponse,
+} from "@/lib/imageUpload";
 import {
   FiPlus,
   FiBookOpen,
@@ -92,7 +96,7 @@ export default function AdminBlogPage() {
   const fetchArticlesFromDB = async (showNotification = false) => {
     setIsSyncing(true);
     try {
-      const res = await fetch("/api/articles");
+      const res = await fetch("/api/articles", { cache: "no-store" });
       const json = await res.json();
       if (json.success && Array.isArray(json.data) && json.data.length > 0) {
         setArticles(json.data);
@@ -144,30 +148,39 @@ export default function AdminBlogPage() {
     saveArticles(updated);
   };
 
-  // Handle Photo Upload via FileReader
-  const handleImageUpload = (e, field = "image") => {
+  // Handle Photo Upload with Automatic Compression
+  const handleImageUpload = async (e, field = "image") => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
 
     if (!file.type.startsWith("image/")) {
-      alert("Silakan pilih file gambar (JPG, PNG, WEBP).");
+      showToast("Silakan pilih file gambar (JPG, PNG, WEBP).");
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      alert("Ukuran gambar maksimal adalah 10MB.");
+    if (file.size > 15 * 1024 * 1024) {
+      showToast("Ukuran gambar maksimal adalah 15MB.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target.result;
-      setFormData((prev) => ({
-        ...prev,
-        [field]: dataUrl,
-      }));
-    };
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await compressImageToDataUrl(file, {
+        maxWidth: 1280,
+        maxHeight: 1280,
+        quality: 0.82,
+        maxBytes: 280 * 1024,
+      });
+      if (dataUrl) {
+        setFormData((prev) => ({
+          ...prev,
+          [field]: dataUrl,
+        }));
+        showToast("Foto artikel berhasil diunggah & dioptimalkan!");
+      }
+    } catch (err) {
+      showToast("Gagal memproses foto artikel. Coba file lain.");
+    }
   };
 
   // Auto generate slug & default SEO when typing title
@@ -299,30 +312,31 @@ export default function AdminBlogPage() {
       robotsIndex: formData.robotsIndex || "index, follow",
     };
 
+    const sizeCheck = validateVercelPayloadSize(payload);
+    if (!sizeCheck.ok) {
+      showToast(sizeCheck.message);
+      return;
+    }
+
     try {
       const res = await fetch("/api/articles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
-      if (result.success && result.data) {
-        const updated = [result.data, ...articles];
+      const parsed = await parseApiResponse(res, "Gagal menyimpan artikel ke database");
+      if (parsed.ok && parsed.data?.data) {
+        const updated = [parsed.data.data, ...articles];
         updateArticlesAndPersist(updated);
         setShowAddModal(false);
-        showToast(`Artikel "${result.data.title}" berhasil disimpan & dioptimalkan untuk SEO!`);
+        showToast(`Artikel "${parsed.data.data.title}" berhasil disimpan ke Database!`);
         return;
       }
+      showToast(parsed.error || "Gagal menyimpan artikel ke database.");
     } catch (err) {
-      console.warn("Gagal simpan artikel ke API:", err);
+      console.error("Gagal simpan artikel ke API:", err);
+      showToast("Koneksi ke server gagal. Artikel belum tersimpan ke Database.");
     }
-
-    // Fallback local save
-    const newArt = { id: Date.now(), views: 0, ...payload };
-    const updated = [newArt, ...articles];
-    updateArticlesAndPersist(updated);
-    setShowAddModal(false);
-    showToast(`Artikel "${newArt.title}" berhasil ditambahkan & metadata SEO aktif!`);
   };
 
   // Save edited article
@@ -357,32 +371,33 @@ export default function AdminBlogPage() {
       robotsIndex: formData.robotsIndex || "index, follow",
     };
 
+    const sizeCheck = validateVercelPayloadSize(payload);
+    if (!sizeCheck.ok) {
+      showToast(sizeCheck.message);
+      return;
+    }
+
     try {
       const res = await fetch("/api/articles", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const result = await res.json();
-      if (result.success && result.data) {
+      const parsed = await parseApiResponse(res, "Gagal memperbarui artikel di database");
+      if (parsed.ok && parsed.data?.data) {
         const updated = articles.map((item) =>
-          item.id === selectedArticle.id ? { ...item, ...result.data } : item
+          item.id === selectedArticle.id ? { ...item, ...parsed.data.data } : item
         );
         updateArticlesAndPersist(updated);
         setShowEditModal(false);
         showToast(`Metadata SEO & artikel "${formData.title}" berhasil diperbarui di Database!`);
         return;
       }
+      showToast(parsed.error || "Gagal memperbarui artikel di database.");
     } catch (err) {
-      console.warn("Gagal update artikel ke API:", err);
+      console.error("Gagal update artikel ke API:", err);
+      showToast("Koneksi ke server gagal. Perubahan artikel belum tersimpan ke Database.");
     }
-
-    const updated = articles.map((item) =>
-      item.id === selectedArticle.id ? { ...item, ...payload } : item
-    );
-    updateArticlesAndPersist(updated);
-    setShowEditModal(false);
-    showToast(`Metadata SEO & artikel "${formData.title}" berhasil diperbarui!`);
   };
 
   // Confirm delete

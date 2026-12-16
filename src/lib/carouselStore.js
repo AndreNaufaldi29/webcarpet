@@ -133,17 +133,17 @@ export function getStoredSlides() {
  */
 export function saveSlides(slides) {
   if (typeof window === "undefined") return;
+  const sorted = [...slides].sort((a, b) => (a.order || 0) - (b.order || 0));
   try {
-    const sorted = [...slides].sort((a, b) => (a.order || 0) - (b.order || 0));
     localStorage.setItem(SLIDES_STORAGE_KEY, JSON.stringify(sorted));
-    window.dispatchEvent(
-      new CustomEvent("abcarpet:carousel_updated", {
-        detail: sorted,
-      })
-    );
   } catch (error) {
-    console.error("Gagal menyimpan data carousel slides:", error);
+    console.warn("Gagal menyimpan cache carousel slides ke localStorage:", error);
   }
+  window.dispatchEvent(
+    new CustomEvent("abcarpet:carousel_updated", {
+      detail: sorted,
+    })
+  );
 }
 
 /**

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   try {
@@ -24,7 +27,7 @@ export async function GET(request) {
       { success: true, data: branches },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
@@ -107,6 +110,13 @@ export async function POST(request) {
       console.warn("Log branch create error:", e);
     }
 
+    try {
+      revalidatePath("/cabang");
+      revalidatePath("/");
+    } catch (e) {
+      console.warn("Revalidate branch create warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: branch }, { status: 201 });
   } catch (error) {
     console.error("Error creating branch:", error);
@@ -157,6 +167,13 @@ export async function PUT(request) {
       console.warn("Log branch update error:", e);
     }
 
+    try {
+      revalidatePath("/cabang");
+      revalidatePath("/");
+    } catch (e) {
+      console.warn("Revalidate branch update warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     console.error("Error updating branch:", error);
@@ -194,6 +211,13 @@ export async function DELETE(request) {
       });
     } catch (e) {
       console.warn("Log branch delete error:", e);
+    }
+
+    try {
+      revalidatePath("/cabang");
+      revalidatePath("/");
+    } catch (e) {
+      console.warn("Revalidate branch delete warning:", e);
     }
 
     return NextResponse.json({

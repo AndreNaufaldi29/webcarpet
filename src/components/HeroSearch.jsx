@@ -306,6 +306,10 @@ function HeroSearch({
           src={activeSlide.image || "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1600"}
           alt={activeSlide.title || "Rumah Indah Carpet"}
           fill
+          unoptimized={
+            typeof activeSlide.image === "string" &&
+            (activeSlide.image.startsWith("/api/") || activeSlide.image.startsWith("data:"))
+          }
           priority={current === 0}
           fetchPriority={current === 0 ? "high" : undefined}
           quality={80}

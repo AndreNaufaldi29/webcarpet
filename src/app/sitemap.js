@@ -1,36 +1,46 @@
-import { INITIAL_PRODUCTS, INITIAL_PORTFOLIOS } from "@/lib/data";
-import { ARTICLES } from "@/lib/blogData";
 import prisma from "@/lib/prisma";
 
 export default async function sitemap() {
   const baseUrl =
     process.env.NEXT_PUBLIC_SITE_URL || "https://webcarpet-p2id.vercel.app";
 
-  let products = INITIAL_PRODUCTS;
-  let portfolios = INITIAL_PORTFOLIOS;
-  let articles = ARTICLES;
+  let products = [];
+  let portfolios = [];
+  let articles = [];
 
   try {
     const dbProducts = await prisma.product.findMany({
       where: { status: { not: "Nonaktif" } },
       select: { id: true, updatedAt: true },
     });
-    if (Array.isArray(dbProducts) && dbProducts.length > 0) {
+    if (Array.isArray(dbProducts)) {
       products = dbProducts;
     }
   } catch (e) {
-    // Gunakan fallback INITIAL_PRODUCTS jika database offline/build
+    // Abaikan jika database offline saat build
   }
 
   try {
     const dbPortfolios = await prisma.portfolio.findMany({
       select: { id: true, updatedAt: true },
     });
-    if (Array.isArray(dbPortfolios) && dbPortfolios.length > 0) {
+    if (Array.isArray(dbPortfolios)) {
       portfolios = dbPortfolios;
     }
   } catch (e) {
-    // Gunakan fallback INITIAL_PORTFOLIOS jika database offline/build
+    // Abaikan jika database offline saat build
+  }
+
+  try {
+    const dbArticles = await prisma.article.findMany({
+      where: { status: { notIn: ["Draf", "Arsip"] } },
+      select: { slug: true, updatedAt: true },
+    });
+    if (Array.isArray(dbArticles)) {
+      articles = dbArticles;
+    }
+  } catch (e) {
+    // Abaikan jika database offline saat build
   }
 
   const staticRoutes = [

@@ -1,6 +1,5 @@
 import BlogList from "@/views/BlogList";
 import prisma from "@/lib/prisma";
-import { ARTICLES } from "@/lib/blogData";
 
 export const revalidate = 60;
 

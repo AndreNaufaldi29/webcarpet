@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { DEFAULT_SLIDES, DEFAULT_CAROUSEL_SETTINGS } from "@/lib/carouselStore";
 
@@ -136,6 +137,12 @@ export async function POST(request) {
       console.warn("Log carousel create error:", e);
     }
 
+    try {
+      revalidatePath("/");
+    } catch (e) {
+      console.warn("Revalidate carousel create warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: slide }, { status: 201 });
   } catch (error) {
     console.error("Error creating carousel slide:", error);
@@ -190,6 +197,12 @@ export async function PUT(request) {
           orderBy: [{ order: "asc" }, { id: "asc" }],
         });
 
+        try {
+          revalidatePath("/");
+        } catch (e) {
+          console.warn("Revalidate carousel reset warning:", e);
+        }
+
         return NextResponse.json({
           success: true,
           data: resetSlides,
@@ -227,6 +240,12 @@ export async function PUT(request) {
         console.warn("Update carousel setting in DB error:", err.message);
       }
 
+      try {
+        revalidatePath("/");
+      } catch (e) {
+        console.warn("Revalidate carousel settings warning:", e);
+      }
+
       return NextResponse.json({
         success: true,
         message: "Pengaturan global carousel berhasil diperbarui",
@@ -248,6 +267,12 @@ export async function PUT(request) {
             // safely ignore individual reorder failures
           }
         }
+      }
+
+      try {
+        revalidatePath("/");
+      } catch (e) {
+        console.warn("Revalidate carousel reorder warning:", e);
       }
 
       return NextResponse.json({
@@ -349,6 +374,12 @@ export async function PUT(request) {
       console.warn("Log carousel update error:", e);
     }
 
+    try {
+      revalidatePath("/");
+    } catch (e) {
+      console.warn("Revalidate carousel update warning:", e);
+    }
+
     return NextResponse.json({ success: true, data: updatedSlide });
   } catch (error) {
     console.error("Error updating carousel slide:", error);
@@ -395,6 +426,12 @@ export async function DELETE(request) {
       });
     } catch (e) {
       console.warn("Log carousel delete error:", e);
+    }
+
+    try {
+      revalidatePath("/");
+    } catch (e) {
+      console.warn("Revalidate carousel delete warning:", e);
     }
 
     return NextResponse.json({

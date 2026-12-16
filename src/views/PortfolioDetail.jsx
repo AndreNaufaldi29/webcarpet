@@ -69,7 +69,7 @@ export default function PortfolioDetail() {
 
     // 2. Fetch specific portfolio by ID from Prisma database API
     if (id) {
-      fetch(`/api/portfolios/${id}`)
+      fetch(`/api/portfolios/${id}`, { cache: "no-store" })
         .then((res) => res.json())
         .then((json) => {
           if (json.success && json.data) {

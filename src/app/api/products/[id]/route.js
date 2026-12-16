@@ -112,6 +112,8 @@ export async function PUT(request, { params }) {
     try {
       revalidatePath("/");
       revalidatePath("/catalog");
+      revalidatePath(`/product/${id}`);
+      revalidatePath("/sitemap.xml");
     } catch (e) {
       console.warn("Revalidate warning:", e);
     }
@@ -138,6 +140,8 @@ export async function DELETE(request, { params }) {
     try {
       revalidatePath("/");
       revalidatePath("/catalog");
+      revalidatePath(`/product/${id}`);
+      revalidatePath("/sitemap.xml");
     } catch (e) {
       console.warn("Revalidate warning:", e);
     }

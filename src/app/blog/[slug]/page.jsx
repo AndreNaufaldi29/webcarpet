@@ -1,11 +1,10 @@
 import BlogDetail from "@/views/BlogDetail";
 import prisma from "@/lib/prisma";
-import { getArticleBySlug as getStaticArticleBySlug, getAllArticles } from "@/lib/blogData";
 
 export const revalidate = 180;
 export const dynamicParams = true;
 
-// Fetch article dynamically from PostgreSQL database (Prisma), with fallback to static data
+// Fetch article dynamically from PostgreSQL database (Prisma)
 async function getArticleData(slug) {
   if (!slug) return null;
 
@@ -37,25 +36,10 @@ async function getArticleData(slug) {
     console.warn("Prisma error in getArticleData:", err.message);
   }
 
-  // Fallback to static articles
-  const staticArt = getStaticArticleBySlug(slug);
-  if (staticArt) {
-    return {
-      ...staticArt,
-      metaTitle: `${staticArt.title} | Rumah Indah Carpet`,
-      metaDescription: staticArt.excerpt,
-      metaKeywords: staticArt.tags?.join(", ") || "",
-      canonicalUrl: `https://webcarpet-p2id.vercel.app/blog/${staticArt.slug}`,
-      ogImage: staticArt.image,
-      robotsIndex: "index, follow",
-    };
-  }
-
   return null;
 }
 
 export async function generateStaticParams() {
-  const staticArticles = getAllArticles();
   try {
     const dbArticles = await prisma.article.findMany({
       select: { slug: true },
@@ -66,9 +50,7 @@ export async function generateStaticParams() {
   } catch (e) {
     // ignore
   }
-  return staticArticles.map((art) => ({
-    slug: art.slug,
-  }));
+  return [];
 }
 
 export async function generateMetadata({ params }) {

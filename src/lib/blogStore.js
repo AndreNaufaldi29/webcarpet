@@ -1,7 +1,5 @@
 // Store & Helper Interaktif Blog Rumah Indah Carpet
 
-import { ARTICLES, BLOG_CATEGORIES } from "./blogData";
-
 const STORAGE_KEY = "abcarpet_blog_articles_v1";
 
 export function getDynamicBlogCategories(articles = []) {
@@ -33,7 +31,7 @@ export function getDynamicBlogCategories(articles = []) {
 }
 
 export function getStoredArticles() {
-  if (typeof window === "undefined") return ARTICLES;
+  if (typeof window === "undefined") return [];
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -43,10 +41,10 @@ export function getStoredArticles() {
         return parsed;
       }
     }
-    return ARTICLES;
+    return [];
   } catch (e) {
     console.error("Gagal membaca artikel dari storage:", e);
-    return ARTICLES;
+    return [];
   }
 }
 
@@ -54,14 +52,14 @@ export function saveArticles(articles) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(articles));
-    window.dispatchEvent(
-      new CustomEvent("abcarpet:articles_updated", {
-        detail: articles,
-      })
-    );
   } catch (e) {
-    console.error("Gagal menyimpan artikel:", e);
+    console.warn("Gagal menyimpan cache artikel ke localStorage:", e);
   }
+  window.dispatchEvent(
+    new CustomEvent("abcarpet:articles_updated", {
+      detail: articles,
+    })
+  );
 }
 
 export function subscribeArticles(callback) {
@@ -159,7 +157,7 @@ export function deleteStoredArticle(id) {
 export async function syncArticlesFromDatabase() {
   if (typeof window === "undefined") return getStoredArticles();
   try {
-    const res = await fetch(`/api/articles?t=${Date.now()}`);
+    const res = await fetch(`/api/articles?t=${Date.now()}`, { cache: "no-store" });
     const json = await res.json();
     if (json.success && Array.isArray(json.data)) {
       saveArticles(json.data);
@@ -199,6 +197,4 @@ export function getRelatedArticles(currentSlug, limit = 3) {
 
   return [...sameCategory, ...otherCategory].slice(0, limit);
 }
-
-export { ARTICLES, BLOG_CATEGORIES };
 

@@ -181,7 +181,7 @@ export async function syncPortfoliosFromDatabase(force = false) {
 
   inFlightPortfoliosPromise = (async () => {
     try {
-      const res = await fetch("/api/portfolios");
+      const res = await fetch("/api/portfolios", { cache: "no-store" });
       const json = await res.json();
       if (json.success && Array.isArray(json.data) && json.data.length > 0) {
         lastPortfoliosSyncTime = Date.now();
@@ -240,14 +240,14 @@ export function savePortfolios(portfolios) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(portfolios));
-    window.dispatchEvent(
-      new CustomEvent("abcarpet:portfolios_updated", {
-        detail: portfolios,
-      })
-    );
   } catch (error) {
-    console.error("Gagal menyimpan data portofolio:", error);
+    console.warn("Gagal menyimpan cache portofolio ke localStorage:", error);
   }
+  window.dispatchEvent(
+    new CustomEvent("abcarpet:portfolios_updated", {
+      detail: portfolios,
+    })
+  );
 }
 
 export function subscribePortfolios(callback) {

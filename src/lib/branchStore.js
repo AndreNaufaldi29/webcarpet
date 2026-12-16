@@ -56,7 +56,7 @@ export async function syncBranchesFromDatabase(force = false) {
 
   inFlightBranchesPromise = (async () => {
     try {
-      const res = await fetch("/api/branches");
+      const res = await fetch("/api/branches", { cache: "no-store" });
       const json = await res.json();
       if (json.success && Array.isArray(json.data) && json.data.length > 0) {
         lastBranchesSyncTime = Date.now();
@@ -100,14 +100,14 @@ export function saveBranches(branches) {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(branches));
-    window.dispatchEvent(
-      new CustomEvent("abcarpet:branches_updated", {
-        detail: branches,
-      })
-    );
   } catch (error) {
-    console.error("Gagal menyimpan data cabang:", error);
+    console.warn("Gagal menyimpan cache cabang ke localStorage:", error);
   }
+  window.dispatchEvent(
+    new CustomEvent("abcarpet:branches_updated", {
+      detail: branches,
+    })
+  );
 }
 
 export function subscribeBranches(callback) {

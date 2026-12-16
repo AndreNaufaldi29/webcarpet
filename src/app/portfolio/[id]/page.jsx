@@ -1,6 +1,6 @@
 import PortfolioDetail from "../../../views/PortfolioDetail";
-import { INITIAL_PORTFOLIOS } from "@/lib/data";
 import prisma from "@/lib/prisma";
+import { toPortfolioImageUrls } from "@/lib/portfolioImageUrl";
 
 export const revalidate = 180;
 export const dynamicParams = true;
@@ -9,24 +9,26 @@ export async function generateMetadata({ params }) {
   const resolvedParams = await params;
   const portfolioId = Number(resolvedParams?.id);
 
-  let item = INITIAL_PORTFOLIOS.find((p) => p.id === portfolioId);
+  let item = null;
 
-  try {
-    const dbPortfolio = await prisma.portfolio.findUnique({
-      where: { id: portfolioId },
-    });
-    if (dbPortfolio) {
-      item = {
-        ...dbPortfolio,
-        media: Array.isArray(dbPortfolio.media)
-          ? dbPortfolio.media
-          : typeof dbPortfolio.media === "string"
-          ? JSON.parse(dbPortfolio.media)
-          : [],
-      };
+  if (!isNaN(portfolioId)) {
+    try {
+      const dbPortfolio = await prisma.portfolio.findUnique({
+        where: { id: portfolioId },
+      });
+      if (dbPortfolio) {
+        item = toPortfolioImageUrls({
+          ...dbPortfolio,
+          media: Array.isArray(dbPortfolio.media)
+            ? dbPortfolio.media
+            : typeof dbPortfolio.media === "string"
+            ? JSON.parse(dbPortfolio.media)
+            : [],
+        });
+      }
+    } catch (e) {
+      // Abaikan jika database offline saat build
     }
-  } catch (e) {
-    // Gunakan fallback static data jika database offline saat build
   }
 
   if (!item) {
