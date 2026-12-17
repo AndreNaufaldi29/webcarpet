@@ -34,7 +34,6 @@ import {
   FiAlertCircle,
   FiFileText,
   FiGlobe,
-  FiZap,
   FiSliders,
   FiShare2,
 } from "react-icons/fi";
@@ -196,24 +195,6 @@ export default function AdminBlogPage() {
         metaTitle: shouldUpdateMetaTitle ? `${val} | Rumah Indah Carpet` : prev.metaTitle,
       };
     });
-  };
-
-  // Auto-generate all SEO fields from content
-  const handleAutoGenerateSEO = () => {
-    const currentSlug = slugify(formData.slug || formData.title);
-    const cleanedExcerpt = formData.excerpt.trim() || formData.content.slice(0, 150).replace(/[#*>-]/g, "").trim();
-    
-    setFormData((prev) => ({
-      ...prev,
-      metaTitle: `${prev.title.trim()} | Rumah Indah Carpet`,
-      metaDescription: cleanedExcerpt.length > 160 ? `${cleanedExcerpt.slice(0, 157)}...` : cleanedExcerpt,
-      metaKeywords: prev.tags.trim() || `${prev.category.toLowerCase()}, karpet masjid, karpet hotel, rumah indah carpet`,
-      canonicalUrl: `https://webcarpet-p2id.vercel.app/blog/${currentSlug}`,
-      ogImage: prev.image,
-      robotsIndex: "index, follow",
-    }));
-
-    showToast("Metadata SEO berhasil dibuat secara otomatis dari konten!");
   };
 
   // Insert markdown snippet into content textarea
@@ -965,25 +946,6 @@ export default function AdminBlogPage() {
                         </span>
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={handleAutoGenerateSEO}
-                      className="action-btn-pill"
-                      style={{
-                        background: "linear-gradient(135deg, #0A3B25 0%, #2A6151 100%)",
-                        color: "#FCF7F0",
-                        padding: "6px 14px",
-                        fontSize: "12px",
-                        fontWeight: 700,
-                        border: "1px solid rgba(216, 194, 164, 0.4)",
-                        cursor: "pointer",
-                      }}
-                      title="Otomatis buat Meta Title, Description, dan Keywords dari artikel"
-                    >
-                      <FiZap size={13} color="#D8C2A4" />
-                      <span>Auto-Generate SEO</span>
-                    </button>
                   </div>
 
                   {/* GOOGLE SERP LIVE PREVIEW */}
@@ -1383,25 +1345,6 @@ export default function AdminBlogPage() {
                         </span>
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={handleAutoGenerateSEO}
-                      className="action-btn-pill"
-                      style={{
-                        background: "linear-gradient(135deg, #0A3B25 0%, #2A6151 100%)",
-                        color: "#FCF7F0",
-                        padding: "6px 14px",
-                        fontSize: "12px",
-                        fontWeight: 700,
-                        border: "1px solid rgba(216, 194, 164, 0.4)",
-                        cursor: "pointer",
-                      }}
-                      title="Otomatis buat Meta Title, Description, dan Keywords dari artikel"
-                    >
-                      <FiZap size={13} color="#D8C2A4" />
-                      <span>Auto-Generate SEO</span>
-                    </button>
                   </div>
 
                   {/* GOOGLE SERP LIVE PREVIEW */}
