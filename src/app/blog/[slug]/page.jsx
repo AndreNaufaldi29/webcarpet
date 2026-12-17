@@ -1,43 +1,55 @@
+import { cache } from "react";
 import BlogDetail from "@/views/BlogDetail";
 import prisma from "@/lib/prisma";
 
 export const revalidate = 180;
 export const dynamicParams = true;
 
-// Fetch article dynamically from PostgreSQL database (Prisma)
-async function getArticleData(slug) {
+// Fetch article dynamically from PostgreSQL database (Prisma) — cached per request so generateMetadata & Page share 1 query
+const getArticleData = cache(async (slug) => {
   if (!slug) return null;
 
-  try {
-    const numId = !isNaN(Number(slug)) && Number(slug) < 2147483647 ? Number(slug) : null;
-    const dbArticle = await prisma.article.findFirst({
-      where: {
-        OR: [
-          { slug: slug },
-          { slug: { equals: slug, mode: "insensitive" } },
-          ...(numId ? [{ id: numId }] : []),
-        ],
-      },
-    });
+  const numId = !isNaN(Number(slug)) && Number(slug) < 2147483647 ? Number(slug) : null;
+  const query = {
+    where: {
+      OR: [
+        { slug: slug },
+        { slug: { equals: slug, mode: "insensitive" } },
+        ...(numId ? [{ id: numId }] : []),
+      ],
+    },
+  };
 
-    if (dbArticle) {
-      return {
-        ...dbArticle,
-        tags: Array.isArray(dbArticle.tags) ? dbArticle.tags : [],
-        metaTitle: dbArticle.metaTitle || `${dbArticle.title} | Rumah Indah Carpet`,
-        metaDescription: dbArticle.metaDescription || dbArticle.excerpt,
-        metaKeywords: dbArticle.metaKeywords || (Array.isArray(dbArticle.tags) ? dbArticle.tags.join(", ") : ""),
-        canonicalUrl: dbArticle.canonicalUrl || `https://webcarpet-p2id.vercel.app/blog/${dbArticle.slug}`,
-        ogImage: dbArticle.ogImage || dbArticle.image,
-        robotsIndex: dbArticle.robotsIndex || "index, follow",
-      };
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const dbArticle = await prisma.article.findFirst(query);
+
+      if (dbArticle) {
+        return {
+          ...dbArticle,
+          tags: Array.isArray(dbArticle.tags) ? dbArticle.tags : [],
+          metaTitle: dbArticle.metaTitle || `${dbArticle.title} | Rumah Indah Carpet`,
+          metaDescription: dbArticle.metaDescription || dbArticle.excerpt,
+          metaKeywords: dbArticle.metaKeywords || (Array.isArray(dbArticle.tags) ? dbArticle.tags.join(", ") : ""),
+          canonicalUrl: dbArticle.canonicalUrl || `https://webcarpet-p2id.vercel.app/blog/${dbArticle.slug}`,
+          ogImage: dbArticle.ogImage || dbArticle.image,
+          robotsIndex: dbArticle.robotsIndex || "index, follow",
+        };
+      }
+      return null;
+    } catch (err) {
+      const isTimeout = /timeout|terminated|ECONNRESET|ETIMEDOUT/i.test(err?.message || "");
+      if (attempt === 1 && isTimeout) {
+        console.warn("Prisma transient timeout in getArticleData, retrying once...");
+        continue;
+      }
+      console.warn("Prisma error in getArticleData:", err.message);
+      return null;
     }
-  } catch (err) {
-    console.warn("Prisma error in getArticleData:", err.message);
   }
 
   return null;
-}
+});
 
 export async function generateStaticParams() {
   try {
