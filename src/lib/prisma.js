@@ -3,6 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
 const globalForPrisma = globalThis;
+const POOL_VERSION = "v3";
 
 const READ_ONLY_OPS = new Set([
   "findUnique",
@@ -40,9 +41,32 @@ export function isTransientDbError(err) {
   );
 }
 
+function isSafeReadSql(queryArg) {
+  const sqlText =
+    typeof queryArg === "string"
+      ? queryArg
+      : queryArg && typeof queryArg === "object"
+      ? String(queryArg.text || "")
+      : "";
+  const trimmed = sqlText.trimStart().toUpperCase();
+  if (trimmed.startsWith("SELECT ")) return true;
+  if (trimmed.startsWith("WITH ") && !/\b(INSERT|UPDATE|DELETE)\b/i.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
 export function getPgPool() {
-  if (globalForPrisma.__pgPool) {
+  if (globalForPrisma.__pgPool && globalForPrisma.__pgPoolVersion === POOL_VERSION) {
     return globalForPrisma.__pgPool;
+  }
+
+  // Jika ada pool versi lama (mis. saat HMR next dev), tutup perlahan agar tidak bocor
+  if (globalForPrisma.__pgPool && globalForPrisma.__pgPoolVersion !== POOL_VERSION) {
+    const oldPool = globalForPrisma.__pgPool;
+    globalForPrisma.__pgPool = null;
+    globalForPrisma.__prismaClient = null;
+    oldPool.end().catch(() => {});
   }
 
   let connectionString =
@@ -58,11 +82,11 @@ export function getPgPool() {
   const pool = new Pool({
     connectionString,
     max: 5,
-    // Tutup koneksi idle lebih cepat (5 detik) sebelum proxy cloud db.prisma.io memutusnya sepihak (P1017)
-    idleTimeoutMillis: 5000,
+    // Tutup koneksi idle dalam 3 detik sebelum proxy cloud db.prisma.io / NAT memutusnya sepihak (ECONNRESET / P1017)
+    idleTimeoutMillis: 3000,
     connectionTimeoutMillis: 30000,
     keepAlive: true,
-    keepAliveInitialDelayMillis: 5000,
+    keepAliveInitialDelayMillis: 3000,
     allowExitOnIdle: true,
     ssl: {
       rejectUnauthorized: false,
@@ -74,7 +98,33 @@ export function getPgPool() {
     console.warn("Prisma PG Pool idle connection warning:", err?.message || err);
   });
 
+  // Intercept pool.query SEBELUM @prisma/adapter-pg menerima ECONNRESET
+  // sehingga query baca (SELECT) otomatis retry bersih tanpa memunculkan spam prisma:error P1017
+  const rawQuery = pool.query.bind(pool);
+  pool.query = (...args) => {
+    if (typeof args[args.length - 1] === "function" || !isSafeReadSql(args[0])) {
+      return rawQuery(...args);
+    }
+
+    return (async () => {
+      let lastErr;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          return await rawQuery(...args);
+        } catch (err) {
+          lastErr = err;
+          if (!isTransientDbError(err) || attempt === 3) {
+            throw err;
+          }
+          await new Promise((r) => setTimeout(r, 200 * attempt));
+        }
+      }
+      throw lastErr;
+    })();
+  };
+
   globalForPrisma.__pgPool = pool;
+  globalForPrisma.__pgPoolVersion = POOL_VERSION;
 
   return pool;
 }
@@ -109,7 +159,7 @@ function createPrismaClient() {
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-  // Auto-retry aman untuk semua operasi baca (read-only) jika terkena P1017 / disconnect proxy cloud
+  // Safety-net lapis kedua untuk semua operasi baca jika terjadi disconnect di level adapter
   return baseClient.$extends({
     query: {
       $allModels: {
@@ -137,7 +187,10 @@ function createPrismaClient() {
   });
 }
 
-export const prisma = globalForPrisma.__prismaClient || createPrismaClient();
+export const prisma =
+  globalForPrisma.__prismaClient && globalForPrisma.__pgPoolVersion === POOL_VERSION
+    ? globalForPrisma.__prismaClient
+    : createPrismaClient();
 
 globalForPrisma.__prismaClient = prisma;
 
